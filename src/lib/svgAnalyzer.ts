@@ -1,14 +1,14 @@
 import { AnalyzedPath, BBox, ParsedSvgDoc, PathCluster, Point } from '@/types/motion';
 
 const CLUSTER_PALETTE = [
-  '#A855F7',
-  '#22D3EE',
-  '#EC4899',
-  '#F59E0B',
-  '#10B981',
-  '#6366F1',
-  '#F43F5E',
-  '#14B8A6',
+  '#E8491D',
+  '#0F62FE',
+  '#0D7A5F',
+  '#C27803',
+  '#BE123C',
+  '#0E7490',
+  '#4F46E5',
+  '#52525B',
 ];
 
 /** Convert basic SVG geometric primitives into equivalent <path d="..."> strings */
@@ -189,8 +189,9 @@ export function analyzeSvgString(
   options: {
     name?: string;
     sourceType?: 'svg' | 'raster' | 'sample';
-    noiseSensitivity?: number; // 0..100, default 25
+    noiseSensitivity?: number; // 0..100, default 12
     rawImageUrl?: string;
+    extractedColors?: string[];
   } = {}
 ): ParsedSvgDoc {
   const {
@@ -198,6 +199,7 @@ export function analyzeSvgString(
     sourceType = 'svg',
     noiseSensitivity = 12,
     rawImageUrl,
+    extractedColors,
   } = options;
 
   const parser = new DOMParser();
@@ -562,6 +564,16 @@ export function analyzeSvgString(
   const groupTransform =
     uniqueTransforms.size === 1 && analyzed[0].transform ? analyzed[0].transform : undefined;
 
+  // Collect distinct brand colors from SVG shapes if raster didn't already extract them
+  const svgColors = Array.from(
+    new Set(
+      analyzed
+        .map((p) => p.originalColor)
+        .filter((c): c is string => Boolean(c && /^#[0-9a-fA-F]{3,8}$/.test(c)))
+        .map((c) => c.toUpperCase())
+    )
+  ).slice(0, 5);
+
   return {
     id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     name,
@@ -571,6 +583,7 @@ export function analyzeSvgString(
     paths: analyzed,
     clusters,
     rawImageUrl,
+    extractedColors: extractedColors && extractedColors.length > 0 ? extractedColors : svgColors,
   };
 }
 

@@ -7,29 +7,25 @@ import { computeLocalStrokeWidth, EASING_MAP, sortPathsForOrder } from '@/lib/pr
 export interface MotionSvgRendererProps {
   doc: ParsedSvgDoc;
   config: AnimationConfig;
-  /** Increment to force replay from 0 */
   replayKey?: number;
-  /** Whether animation is actively running (for pause/play or active trigger) */
   playing?: boolean;
-  /** Manual scrub progress 0..1 (overrides CSS animation while scrubbing) */
   scrubProgress?: number | null;
-  /** Interactive path-picking mode on canvas */
+  /** Interactive path-picking mode (toggle include/exclude) */
   pickMode?: boolean;
-  /** Show excluded paths as faint dashed ghosts */
+  /** Interactive draw-order painter mode (click paths 1, 2, 3...) */
+  orderMode?: boolean;
+  /** Display numbered sequence badges at path centroids */
+  showOrderBadges?: boolean;
   showExcluded?: boolean;
-  /** Highlight a specific path ID (e.g. from sidebar hover) */
   hoveredPathId?: string | null;
-  /** Highlight all paths in a cluster ID */
   hoveredClusterId?: string | null;
   onPathClick?: (pathId: string) => void;
   onPathHover?: (pathId: string | null) => void;
-  /** Override stroke color (useful for buttons / light backdrops) */
   overrideColor?: string;
-  /** Disable glow filter for tiny thumbnails if desired */
   disableGlow?: boolean;
+  disablePenTip?: boolean;
   size?: number | string;
   className?: string;
-  /** Optional trigger override for interactive preview */
   interactiveTrigger?: 'mount' | 'hover' | 'click' | 'active';
 }
 
@@ -40,6 +36,8 @@ export default function MotionSvgRenderer({
   playing = true,
   scrubProgress = null,
   pickMode = false,
+  orderMode = false,
+  showOrderBadges = false,
   showExcluded = false,
   hoveredPathId = null,
   hoveredClusterId = null,
@@ -47,6 +45,7 @@ export default function MotionSvgRenderer({
   onPathHover,
   overrideColor,
   disableGlow = false,
+  disablePenTip = false,
   size = '100%',
   className = '',
   interactiveTrigger,
@@ -62,7 +61,6 @@ export default function MotionSvgRenderer({
     [vb.x, vb.y, vb.width, vb.height]
   );
 
-  // Build ordered rank map for included paths
   const orderInfo = useMemo(() => {
     const active = sortPathsForOrder(
       doc.paths.filter((p) => p.included),
@@ -92,19 +90,23 @@ export default function MotionSvgRenderer({
       ? `url(#${uid}-grad)`
       : config.strokeColor;
 
-  const isScrubbing = scrubProgress !== null && scrubProgress !== undefined;
+  const accentSolid =
+    overrideColor || (config.useGradient ? config.gradientFrom : config.strokeColor);
 
-  // Build scoped CSS keyframes for every included path
+  const isScrubbing = scrubProgress !== null && scrubProgress !== undefined;
+  const isInteractiveEdit = pickMode || orderMode;
+
   const styleCss = useMemo(() => {
     if (isScrubbing) return '';
     const rules: string[] = [];
     for (const p of doc.paths) {
       if (!p.included) continue;
       const safeLen = Math.max(10, Math.ceil(p.length));
-      const startOffset =
+      const baseOffset =
         config.dashMode === 'segments'
           ? Math.max(20, Math.round(safeLen / Math.max(1.5, config.segmentCount * 1.4))) * 2
           : safeLen;
+      const startOffset = config.reverse ? -baseOffset : baseOffset;
 
       rules.push(
         `@keyframes ${uid}-d-${p.index} { from { stroke-dashoffset: ${startOffset}; } to { stroke-dashoffset: 0; } }`
@@ -113,17 +115,40 @@ export default function MotionSvgRenderer({
     if (config.fillReveal) {
       rules.push(`@keyframes ${uid}-fill { from { fill-opacity: 0; } to { fill-opacity: 0.92; } }`);
     }
+    if (config.penTip !== 'none') {
+      rules.push(
+        `@keyframes ${uid}-tip-vis { 0% { opacity: 0; } 4% { opacity: 1; } 94% { opacity: 1; } 100% { opacity: 0; } }`
+      );
+    }
     return rules.join('\n');
-  }, [doc.paths, config.dashMode, config.segmentCount, config.fillReveal, uid, isScrubbing]);
+  }, [
+    doc.paths,
+    config.dashMode,
+    config.segmentCount,
+    config.fillReveal,
+    config.reverse,
+    config.penTip,
+    uid,
+    isScrubbing,
+  ]);
 
-  const effectiveKey = `${replayKey}-${localReplay}-${config.presetId}-${config.dashMode}-${config.playback}-${config.drawOrder}`;
+  const effectiveKey = `${replayKey}-${localReplay}-${config.presetId}-${config.dashMode}-${config.playback}-${config.drawOrder}-${config.reverse}-${config.penTip}`;
 
   const handleInteraction = (type: 'hover' | 'click') => {
-    if (pickMode) return;
+    if (isInteractiveEdit) return;
     if (interactiveTrigger === type) {
       setLocalReplay((c) => c + 1);
     }
   };
+
+  // Show live pen-tip followers on up to 16 major paths to keep DOM silky-smooth
+  const showPenTip =
+    !disablePenTip &&
+    !isScrubbing &&
+    !isInteractiveEdit &&
+    playing &&
+    config.penTip !== 'none' &&
+    config.dashMode === 'exact';
 
   return (
     <svg
@@ -151,17 +176,42 @@ export default function MotionSvgRenderer({
               dx="0"
               dy="0"
               stdDeviation={(config.glowIntensity * 0.42).toFixed(1)}
-              floodColor={overrideColor || (config.useGradient ? config.gradientFrom : config.strokeColor)}
-              floodOpacity="0.65"
+              floodColor={accentSolid}
+              floodOpacity="0.55"
             />
           </filter>
         )}
       </defs>
 
+      {/* Architectural Ghost Blueprint Underlay */}
+      {config.ghostGuide && !isInteractiveEdit && (
+        <g opacity={config.ghostOpacity}>
+          {doc.paths.map((p) => {
+            if (!p.included) return null;
+            const sw = computeLocalStrokeWidth(config.strokeWidth, vbSize, p.transform);
+            return (
+              <path
+                key={`ghost-${p.id}`}
+                d={p.d}
+                transform={p.transform}
+                fill="none"
+                stroke={accentSolid}
+                strokeWidth={sw * 0.72}
+                strokeLinecap={config.lineCap}
+                strokeLinejoin={config.lineJoin}
+                strokeMiterlimit={4}
+              />
+            );
+          })}
+        </g>
+      )}
+
+      {/* Main Animated Stroke Layer */}
       <g filter={!disableGlow && config.glowIntensity > 0 ? `url(#${uid}-glow)` : undefined}>
         {doc.paths.map((p) => {
           const isHighlighted =
-            hoveredPathId === p.id || (hoveredClusterId !== null && p.clusterId === hoveredClusterId);
+            hoveredPathId === p.id ||
+            (hoveredClusterId !== null && p.clusterId === hoveredClusterId);
 
           if (!p.included && !showExcluded && !isHighlighted) {
             return null;
@@ -170,7 +220,6 @@ export default function MotionSvgRenderer({
           const sw = computeLocalStrokeWidth(config.strokeWidth, vbSize, p.transform);
           const safeLen = Math.max(10, Math.ceil(p.length));
 
-          // Ghost rendering for excluded paths when inspecting or picking
           if (!p.included) {
             return (
               <path
@@ -178,7 +227,7 @@ export default function MotionSvgRenderer({
                 d={p.d}
                 transform={p.transform}
                 fill="none"
-                stroke={isHighlighted ? '#F59E0B' : 'rgba(255,255,255,0.22)'}
+                stroke={isHighlighted ? '#E8491D' : 'rgba(138,134,124,0.32)'}
                 strokeWidth={isHighlighted ? sw * 1.45 : sw * 0.75}
                 strokeDasharray={`${Math.max(4, sw * 1.6)} ${Math.max(4, sw * 1.6)}`}
                 strokeLinecap="round"
@@ -186,8 +235,8 @@ export default function MotionSvgRenderer({
                   cursor: pickMode ? 'pointer' : undefined,
                   transition: 'stroke 150ms ease, stroke-width 150ms ease',
                 }}
-                onMouseEnter={pickMode || onPathHover ? () => onPathHover?.(p.id) : undefined}
-                onMouseLeave={pickMode || onPathHover ? () => onPathHover?.(null) : undefined}
+                onMouseEnter={isInteractiveEdit || onPathHover ? () => onPathHover?.(p.id) : undefined}
+                onMouseLeave={isInteractiveEdit || onPathHover ? () => onPathHover?.(null) : undefined}
                 onClick={
                   pickMode
                     ? (e) => {
@@ -215,7 +264,8 @@ export default function MotionSvgRenderer({
           );
           const dasharray =
             config.dashMode === 'segments' ? `${seg} ${Math.round(seg * 0.55)}` : `${safeLen}`;
-          const startOffset = config.dashMode === 'segments' ? seg * 2 : safeLen;
+          const baseOffset = config.dashMode === 'segments' ? seg * 2 : safeLen;
+          const startOffset = config.reverse ? -baseOffset : baseOffset;
 
           let strokeDashoffset: number = startOffset;
           let fillOpacity = 0;
@@ -250,43 +300,122 @@ export default function MotionSvgRenderer({
             animationValue = `${uid}-d-${p.index} ${config.duration}s ${easingCss} ${delayMs}ms ${playbackSuffix}${fillAnim}`;
           }
 
+          const shouldAttachTip = showPenTip && rank < 16;
+          const tipRadius = Math.max(sw * 1.4, 2.2);
+
           return (
-            <path
-              key={p.id}
-              d={p.d}
-              transform={p.transform}
-              fill={config.fillReveal ? overrideColor || config.fillColor : 'none'}
-              fillOpacity={fillOpacity}
-              stroke={isHighlighted ? '#22D3EE' : strokeRef}
-              strokeWidth={isHighlighted ? sw * 1.45 : sw}
-              strokeLinecap={config.lineCap}
-              strokeLinejoin={config.lineJoin}
-              strokeMiterlimit={4}
-              style={{
-                strokeDasharray: dasharray,
-                strokeDashoffset,
-                animation: animationValue,
-                animationPlayState: playing ? 'running' : 'paused',
-                cursor: pickMode ? 'pointer' : undefined,
-                opacity:
-                  (hoveredPathId || hoveredClusterId) && !isHighlighted ? 0.3 : 1,
-                transition: 'opacity 140ms ease, stroke 140ms ease',
-              }}
-              onMouseEnter={pickMode || onPathHover ? () => onPathHover?.(p.id) : undefined}
-              onMouseLeave={pickMode || onPathHover ? () => onPathHover?.(null) : undefined}
-              onClick={
-                pickMode
-                  ? (e) => {
-                      e.stopPropagation();
-                      onPathClick?.(p.id);
-                    }
-                  : undefined
-              }
-            />
+            <React.Fragment key={p.id}>
+              <path
+                d={p.d}
+                transform={p.transform}
+                fill={config.fillReveal ? overrideColor || config.fillColor : 'none'}
+                fillOpacity={fillOpacity}
+                stroke={isHighlighted ? '#0F62FE' : strokeRef}
+                strokeWidth={isHighlighted ? sw * 1.5 : sw}
+                strokeLinecap={config.lineCap}
+                strokeLinejoin={config.lineJoin}
+                strokeMiterlimit={4}
+                style={{
+                  strokeDasharray: dasharray,
+                  strokeDashoffset,
+                  animation: animationValue,
+                  animationPlayState: playing ? 'running' : 'paused',
+                  cursor: isInteractiveEdit ? 'pointer' : undefined,
+                  opacity: (hoveredPathId || hoveredClusterId) && !isHighlighted ? 0.28 : 1,
+                  transition: 'opacity 140ms ease, stroke 140ms ease',
+                }}
+                onMouseEnter={isInteractiveEdit || onPathHover ? () => onPathHover?.(p.id) : undefined}
+                onMouseLeave={isInteractiveEdit || onPathHover ? () => onPathHover?.(null) : undefined}
+                onClick={
+                  isInteractiveEdit
+                    ? (e) => {
+                        e.stopPropagation();
+                        onPathClick?.(p.id);
+                      }
+                    : undefined
+                }
+              />
+
+              {/* Live Pen-Tip / Spark / CAD Crosshair Follower */}
+              {shouldAttachTip && (
+                <g transform={p.transform}>
+                  <g
+                    style={{
+                      opacity: 0,
+                      animation: `${uid}-tip-vis ${config.duration}s linear ${delayMs}ms ${
+                        config.playback === 'once' ? 'forwards' : 'infinite'
+                      }`,
+                    }}
+                  >
+                    {config.penTip === 'dot' && (
+                      <circle r={tipRadius} fill={accentSolid} />
+                    )}
+                    {config.penTip === 'spark' && (
+                      <>
+                        <circle r={tipRadius * 2.2} fill={accentSolid} opacity="0.28" />
+                        <circle r={tipRadius * 1.15} fill="#FFFFFF" />
+                      </>
+                    )}
+                    {config.penTip === 'crosshair' && (
+                      <g stroke={accentSolid} strokeWidth={Math.max(sw * 0.7, 1)}>
+                        <line x1={-tipRadius * 2.4} y1="0" x2={tipRadius * 2.4} y2="0" />
+                        <line x1="0" y1={-tipRadius * 2.4} x2="0" y2={tipRadius * 2.4} />
+                        <circle r={tipRadius * 0.9} fill="none" />
+                      </g>
+                    )}
+                    <animateMotion
+                      dur={`${config.duration}s`}
+                      begin={`${(delayMs / 1000).toFixed(3)}s`}
+                      repeatCount={config.playback === 'once' ? '1' : 'indefinite'}
+                      keyPoints={config.reverse ? '1;0' : '0;1'}
+                      keyTimes="0;1"
+                      calcMode="linear"
+                      path={p.d}
+                    />
+                  </g>
+                </g>
+              )}
+            </React.Fragment>
           );
         })}
       </g>
+
+      {/* Sequence Order Badges on Canvas (for Click-to-Order Painter!) */}
+      {(showOrderBadges || orderMode) && (
+        <g pointerEvents="none">
+          {doc.paths
+            .filter((p) => p.included)
+            .slice(0, 32)
+            .map((p) => {
+              const rank = (orderInfo.rankMap.get(p.id) ?? 0) + 1;
+              const isCustomSet = p.customOrder !== undefined;
+              const badgeR = Math.max(7, vbSize * 0.024);
+              return (
+                <g
+                  key={`badge-${p.id}`}
+                  transform={`translate(${p.centroid.x}, ${p.centroid.y})`}
+                >
+                  <circle
+                    r={badgeR}
+                    fill={isCustomSet ? '#E8491D' : '#141412'}
+                    stroke="#FFFFFF"
+                    strokeWidth={badgeR * 0.18}
+                  />
+                  <text
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill="#FFFFFF"
+                    fontSize={badgeR * 1.05}
+                    fontFamily="monospace"
+                    fontWeight="700"
+                  >
+                    {rank}
+                  </text>
+                </g>
+              );
+            })}
+        </g>
+      )}
     </svg>
   );
 }
-

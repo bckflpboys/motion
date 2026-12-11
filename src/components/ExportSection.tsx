@@ -10,6 +10,8 @@ import {
   MousePointerClick,
   Hand,
   Loader2,
+  ArrowDownUp,
+  Film,
 } from 'lucide-react';
 import {
   AnimationConfig,
@@ -25,9 +27,12 @@ interface ExportSectionProps {
   config: AnimationConfig;
   selectedFormat: ExportFormat;
   selectedUseCase: UseCaseId;
+  templateExportLabel?: string | null;
+  isExportingVideo: boolean;
   onFormatChange: (fmt: ExportFormat) => void;
   onTriggerChange: (trigger: TriggerMode) => void;
   onUseCaseChange: (uc: UseCaseId) => void;
+  onExportVideo: () => void;
 }
 
 const FORMAT_TABS: { id: ExportFormat; label: string; ext: string }[] = [
@@ -43,6 +48,7 @@ const TRIGGERS: { id: TriggerMode; label: string; icon: typeof Play }[] = [
   { id: 'click', label: 'On Press', icon: MousePointerClick },
   { id: 'hover', label: 'On Hover', icon: Hand },
   { id: 'active', label: 'Loading Prop', icon: Loader2 },
+  { id: 'scroll', label: 'On Scroll', icon: ArrowDownUp },
 ];
 
 const USE_CASE_LABELS: { id: UseCaseId; label: string }[] = [
@@ -59,9 +65,12 @@ export default function ExportSection({
   config,
   selectedFormat,
   selectedUseCase,
+  templateExportLabel,
+  isExportingVideo,
   onFormatChange,
   onTriggerChange,
   onUseCaseChange,
+  onExportVideo,
 }: ExportSectionProps) {
   const [copied, setCopied] = useState(false);
 
@@ -99,27 +108,27 @@ export default function ExportSection({
   };
 
   return (
-    <section id="export" className="border-t border-white/[0.06] bg-[#06060A]">
+    <section id="export" className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
       <div className="mx-auto max-w-7xl px-5 py-16">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-violet-400">
-              Drop-In Export
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">
+              03 / Ship Anywhere
             </span>
-            <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              Import &amp; trigger anywhere
+            <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+              Export code or video
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-white/[0.08] bg-[#0E0E15] p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
             {TRIGGERS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 onClick={() => onTriggerChange(id)}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                   config.trigger === id
-                    ? 'bg-white text-zinc-950 shadow'
-                    : 'text-zinc-400 hover:text-white'
+                    ? 'bg-[var(--text-primary)] text-[var(--bg-surface)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -129,44 +138,46 @@ export default function ExportSection({
           </div>
         </div>
 
-        <div className="studio-surface overflow-hidden rounded-3xl">
-          {/* IDE Window Chrome + Format Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] bg-black/35 px-4 py-3">
+        <div className="studio-card overflow-hidden rounded-3xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              <div className="mr-2 hidden items-center gap-1.5 sm:flex">
-                <span className="h-2.5 w-2.5 rounded-full bg-rose-400/50" />
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-400/50" />
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/50" />
-              </div>
-
               {FORMAT_TABS.map((tab) => (
                 <button
                   key={tab.id}
                   onClick={() => onFormatChange(tab.id)}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                     selectedFormat === tab.id
-                      ? 'bg-violet-500/20 text-violet-200 ring-1 ring-violet-400/50'
-                      : 'text-zinc-400 hover:bg-white/[0.04] hover:text-white'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[var(--accent)]/40'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <FileCode2 className="h-3.5 w-3.5" />
                   {tab.label}
-                  <span className="font-mono text-[10px] opacity-60">{tab.ext}</span>
+                  <span className="font-mono text-[10px] opacity-65">{tab.ext}</span>
                 </button>
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="hidden font-mono text-[11px] text-zinc-500 lg:inline">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="hidden font-mono text-[11px] text-[var(--text-muted)] xl:inline">
                 {lineCount} lines
               </span>
               <button
+                onClick={onExportVideo}
+                disabled={isExportingVideo}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-60"
+                title="Render and download an animated .webm video clip"
+              >
+                <Film className="h-3.5 w-3.5" />
+                {isExportingVideo ? 'Recording…' : 'Video .webm'}
+              </button>
+              <button
                 onClick={handleCopy}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/10"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)]"
               >
                 {copied ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    <Check className="h-3.5 w-3.5 text-[#0D7A5F]" />
                     Copied
                   </>
                 ) : (
@@ -178,7 +189,7 @@ export default function ExportSection({
               </button>
               <button
                 onClick={handleDownload}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-violet-500/25 transition hover:brightness-110"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)]"
               >
                 <Download className="h-3.5 w-3.5" />
                 {generated.filename}
@@ -187,24 +198,31 @@ export default function ExportSection({
           </div>
 
           {selectedFormat === 'template' && (
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-white/[0.06] bg-black/20 px-4 py-2.5">
-              {USE_CASE_LABELS.map((uc) => (
-                <button
-                  key={uc.id}
-                  onClick={() => onUseCaseChange(uc.id)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                    selectedUseCase === uc.id
-                      ? 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/40'
-                      : 'text-zinc-400 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  {uc.label}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {USE_CASE_LABELS.map((uc) => (
+                  <button
+                    key={uc.id}
+                    onClick={() => onUseCaseChange(uc.id)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      selectedUseCase === uc.id
+                        ? 'bg-[var(--text-primary)] text-[var(--bg-surface)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {uc.label}
+                  </button>
+                ))}
+              </div>
+              {templateExportLabel && (
+                <span className="font-mono text-[10px] font-semibold text-[var(--accent)]">
+                  Using: {templateExportLabel}
+                </span>
+              )}
             </div>
           )}
 
-          <pre className="studio-scroll max-h-[380px] overflow-auto bg-[#07070B] p-5 font-mono text-xs leading-relaxed text-zinc-300">
+          <pre className="studio-scroll max-h-[380px] overflow-auto bg-[var(--bg-code)] p-5 font-mono text-xs leading-relaxed text-[#E7E5DF]">
             <code>{generated.code}</code>
           </pre>
         </div>

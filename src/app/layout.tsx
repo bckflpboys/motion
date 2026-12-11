@@ -15,9 +15,9 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'TraceMotion — Turn Any Logo Into Self-Drawing SVG Motion',
+  title: 'TraceMotion — Precision Vector Motion Studio',
   description:
-    'Upload any logo, image, or SVG. Auto-clean specks, inspect connected paths, preview live UI templates, and export drop-in animated components.',
+    'Turn any logo, SVG, or raster graphic into crisp self-drawing line motion. Auto-clean specks, customize draw sequence, preview per-UI templates, and export code or video.',
 };
 
 export default function RootLayout({
@@ -26,8 +26,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${jetbrains.variable} dark scroll-smooth`}>
-      <body className="min-h-screen bg-[#07070A] text-zinc-100 font-sans antialiased selection:bg-violet-500/30 selection:text-violet-200">
+    <html lang="en" className={`${jakarta.variable} ${jetbrains.variable} scroll-smooth`}>
+      <body className="min-h-screen font-sans antialiased selection:bg-[#E8491D]/20 selection:text-[#E8491D]">
         {children}
       </body>
     </html>

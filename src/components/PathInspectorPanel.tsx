@@ -72,16 +72,16 @@ export default function PathInspectorPanel({
   };
 
   return (
-    <div className="studio-surface flex h-full flex-col rounded-2xl">
+    <div className="studio-card flex h-full flex-col rounded-2xl">
       {/* Header / Tab Switcher */}
-      <div className="flex items-center justify-between border-b border-white/[0.06] px-3.5 py-2.5">
-        <div className="flex items-center gap-1 rounded-xl bg-black/40 p-0.5 ring-1 ring-white/[0.06]">
+      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3.5 py-2.5">
+        <div className="flex items-center gap-1 rounded-xl bg-[var(--bg-surface-muted)] p-0.5">
           <button
             onClick={() => setTab('paths')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
               activeTab === 'paths'
-                ? 'bg-white/12 text-white'
-                : 'text-zinc-400 hover:text-zinc-200'
+                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
@@ -92,8 +92,8 @@ export default function PathInspectorPanel({
               onClick={() => setTab('trace')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                 activeTab === 'trace'
-                  ? 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/30'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[var(--accent)] text-white shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -102,37 +102,36 @@ export default function PathInspectorPanel({
           )}
         </div>
 
-        <span className="rounded-md bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-zinc-400">
-          <strong className="text-white">{activeCount}</strong>/{doc.paths.length}
+        <span className="rounded-md bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+          <strong className="text-[var(--text-primary)]">{activeCount}</strong>/{doc.paths.length}
         </span>
       </div>
 
       {activeTab === 'trace' && isRaster ? (
-        <div className="studio-scroll space-y-4 overflow-y-auto p-3.5 max-h-[530px]">
-          {/* Source Thumbnail */}
+        <div className="studio-scroll space-y-4 overflow-y-auto p-3.5 max-h-[540px]">
           {doc.rawImageUrl && (
-            <div className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-black/35 p-2.5">
+            <div className="studio-inset flex items-center gap-3 rounded-xl p-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={doc.rawImageUrl}
                 alt={doc.name}
-                className="h-11 w-11 rounded-lg bg-white/5 object-contain p-1"
+                className="h-11 w-11 rounded-lg bg-white/80 object-contain p-1"
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-white">{doc.name}</p>
-                <p className="text-[11px] text-cyan-400">
-                  {isTracing ? 'Tracing contours…' : `HD Vector · ${traceSettings.quality.toUpperCase()}`}
+                <p className="truncate text-xs font-bold text-[var(--text-primary)]">{doc.name}</p>
+                <p className="font-mono text-[10px] text-[var(--accent)]">
+                  {isTracing ? 'Tracing…' : `HD Vector · ${traceSettings.quality.toUpperCase()}`}
                 </p>
               </div>
             </div>
           )}
 
-          {/* Line Style: Crisp Straight vs Balanced vs Hand-Drawn */}
+          {/* Line Style */}
           <div className="space-y-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Line Geometry
             </span>
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/40 p-1 ring-1 ring-white/[0.06]">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--bg-surface-muted)] p-1">
               {(
                 [
                   { id: 'crisp', label: 'Crisp', icon: Ruler },
@@ -145,8 +144,8 @@ export default function PathInspectorPanel({
                   onClick={() => onTraceSettingsChange(getPresetTracePatch(id))}
                   className={`inline-flex flex-col items-center gap-1 rounded-lg py-1.5 text-[10px] font-semibold transition ${
                     traceSettings.style === id
-                      ? 'bg-gradient-to-b from-cyan-400 to-cyan-500 text-zinc-950 shadow'
-                      : 'text-zinc-400 hover:text-white'
+                      ? 'bg-[var(--accent)] text-white shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -156,7 +155,6 @@ export default function PathInspectorPanel({
             </div>
           </div>
 
-          {/* Straightness Slider */}
           <SliderRow
             label="Line Straightness"
             value={traceSettings.straightness}
@@ -172,12 +170,11 @@ export default function PathInspectorPanel({
             }
           />
 
-          {/* Detail / Resolution for Small Text */}
           <div className="space-y-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-              Text &amp; Fine Detail
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Small Text Detail
             </span>
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/40 p-1 ring-1 ring-white/[0.06]">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--bg-surface-muted)] p-1">
               {(
                 [
                   { id: 'fast', label: 'Fast' },
@@ -190,8 +187,8 @@ export default function PathInspectorPanel({
                   onClick={() => onTraceSettingsChange({ quality: id })}
                   className={`rounded-lg py-1.5 text-[11px] font-semibold transition ${
                     traceSettings.quality === id
-                      ? 'bg-white text-zinc-950 shadow'
-                      : 'text-zinc-400 hover:text-white'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {label}
@@ -200,16 +197,15 @@ export default function PathInspectorPanel({
             </div>
           </div>
 
-          {/* Trace Mode */}
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/40 p-1 ring-1 ring-white/[0.06]">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--bg-surface-muted)] p-1">
             {(['silhouette', 'edges'] as const).map((m) => (
               <button
                 key={m}
                 onClick={() => onTraceSettingsChange({ mode: m })}
                 className={`rounded-lg py-1.5 text-xs font-semibold capitalize transition ${
                   traceSettings.mode === m
-                    ? 'bg-violet-500 text-white shadow'
-                    : 'text-zinc-400 hover:text-white'
+                    ? 'bg-[var(--text-primary)] text-[var(--bg-surface)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {m}
@@ -247,8 +243,8 @@ export default function PathInspectorPanel({
             onClick={() => onTraceSettingsChange({ invert: !traceSettings.invert })}
             className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
               traceSettings.invert
-                ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200'
-                : 'border-white/10 bg-white/[0.03] text-zinc-300 hover:border-white/20'
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
             }`}
           >
             <span>Invert Mask</span>
@@ -259,17 +255,16 @@ export default function PathInspectorPanel({
         </div>
       ) : (
         <>
-          {/* Quick Smart Clean Actions */}
-          <div className="space-y-2.5 border-b border-white/[0.06] p-3">
+          <div className="space-y-2.5 border-b border-[var(--border-subtle)] p-3">
             <div className="flex items-center gap-1.5">
               <button
                 onClick={onCleanSpecks}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-2.5 py-2 text-xs font-semibold text-white shadow-lg shadow-violet-500/15 transition hover:brightness-110"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-2.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)]"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 Clean Specks
                 {speckCount > 0 && (
-                  <span className="rounded-full bg-black/30 px-1.5 py-0.5 font-mono text-[10px]">
+                  <span className="rounded-full bg-black/20 px-1.5 py-0.5 font-mono text-[10px]">
                     {speckCount}
                   </span>
                 )}
@@ -280,8 +275,8 @@ export default function PathInspectorPanel({
                 title="Show excluded paths as ghosts"
                 className={`rounded-xl border p-2 transition ${
                   showExcluded
-                    ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
-                    : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white'
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {showExcluded ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
@@ -301,20 +296,19 @@ export default function PathInspectorPanel({
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 onClick={onSelectAll}
-                className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/[0.07] bg-white/[0.03] py-1.5 text-[11px] font-medium text-zinc-300 transition hover:bg-white/[0.08] hover:text-white"
+                className="inline-flex items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-1.5 text-[11px] font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
               >
                 <CheckSquare className="h-3 w-3" /> All
               </button>
               <button
                 onClick={onInvertSelection}
-                className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/[0.07] bg-white/[0.03] py-1.5 text-[11px] font-medium text-zinc-300 transition hover:bg-white/[0.08] hover:text-white"
+                className="inline-flex items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-1.5 text-[11px] font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
               >
                 <FlipHorizontal2 className="h-3 w-3" /> Invert
               </button>
             </div>
           </div>
 
-          {/* Connected Clusters Tree */}
           <div className="studio-scroll flex-1 space-y-1.5 overflow-y-auto p-2.5 max-h-[390px] lg:max-h-[430px]">
             {doc.clusters.map((cluster) => {
               const clusterPaths = cluster.pathIds
@@ -333,10 +327,10 @@ export default function PathInspectorPanel({
                   onMouseLeave={() => onHoverCluster(null)}
                   className={`rounded-xl border transition ${
                     isClusterHovered
-                      ? 'border-cyan-400/50 bg-cyan-500/[0.07]'
+                      ? 'border-[var(--accent-2)] bg-[var(--accent-2-soft)]'
                       : cluster.isNoiseCluster
-                        ? 'border-rose-500/20 bg-rose-500/[0.04]'
-                        : 'border-white/[0.06] bg-white/[0.02]'
+                        ? 'border-rose-500/25 bg-rose-500/[0.04]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 px-2.5 py-2">
@@ -345,18 +339,18 @@ export default function PathInspectorPanel({
                       className="flex min-w-0 flex-1 items-center gap-2 text-left"
                     >
                       {expanded ? (
-                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
                       ) : (
-                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
                       )}
                       <span
                         className="h-2 w-2 shrink-0 rounded-full"
                         style={{ backgroundColor: cluster.color }}
                       />
-                      <span className="truncate text-xs font-semibold text-zinc-100">
+                      <span className="truncate text-xs font-bold text-[var(--text-primary)]">
                         {cluster.name}
                       </span>
-                      <span className="rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                      <span className="rounded bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
                         {includedInCluster}/{clusterPaths.length}
                       </span>
                     </button>
@@ -366,8 +360,8 @@ export default function PathInspectorPanel({
                       title={allIncluded ? 'Exclude group' : 'Include group'}
                       className={`rounded-lg p-1.5 transition ${
                         includedInCluster > 0
-                          ? 'bg-white/10 text-white hover:bg-white/20'
-                          : 'text-zinc-600 hover:bg-white/5 hover:text-zinc-300'
+                          ? 'bg-[var(--bg-surface-muted)] text-[var(--text-primary)]'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {includedInCluster > 0 ? (
@@ -379,7 +373,7 @@ export default function PathInspectorPanel({
                   </div>
 
                   {expanded && (
-                    <div className="space-y-0.5 border-t border-white/[0.05] px-2 py-1.5">
+                    <div className="space-y-0.5 border-t border-[var(--border-subtle)] px-2 py-1.5">
                       {clusterPaths.map((p) => {
                         const isPathHover = hoveredPathId === p.id;
                         return (
@@ -394,38 +388,38 @@ export default function PathInspectorPanel({
                             onMouseLeave={() => onHoverPath(null)}
                             className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
                               isPathHover
-                                ? 'bg-cyan-500/15 text-cyan-200'
+                                ? 'bg-[var(--accent-2-soft)] text-[var(--accent-2)]'
                                 : p.included
-                                  ? 'text-zinc-300 hover:bg-white/[0.05]'
-                                  : 'text-zinc-600 line-through hover:bg-white/[0.04]'
+                                  ? 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]'
+                                  : 'text-[var(--text-muted)] line-through hover:bg-[var(--bg-surface-muted)]'
                             }`}
                           >
                             <span className="flex min-w-0 items-center gap-1.5">
                               <CircleDot
                                 className={`h-3 w-3 shrink-0 ${
                                   p.isNoise
-                                    ? 'text-rose-400'
+                                    ? 'text-rose-500'
                                     : p.isHole
-                                      ? 'text-amber-400'
+                                      ? 'text-amber-600'
                                       : p.included
-                                        ? 'text-violet-400'
-                                        : 'text-zinc-600'
+                                        ? 'text-[var(--accent)]'
+                                        : 'text-[var(--text-muted)]'
                                 }`}
                               />
                               <span className="truncate">{p.label}</span>
                               {p.isHole && (
-                                <span className="rounded bg-amber-500/15 px-1 text-[9px] font-semibold uppercase text-amber-300 no-underline">
+                                <span className="rounded bg-amber-500/15 px-1 text-[9px] font-bold uppercase text-amber-600 no-underline">
                                   Hole
                                 </span>
                               )}
                               {p.isNoise && (
-                                <span className="rounded bg-rose-500/15 px-1 text-[9px] font-semibold uppercase text-rose-300 no-underline">
+                                <span className="rounded bg-rose-500/15 px-1 text-[9px] font-bold uppercase text-rose-500 no-underline">
                                   Dot
                                 </span>
                               )}
                             </span>
 
-                            <span className="shrink-0 font-mono text-[10px] text-zinc-500">
+                            <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
                               {Math.round(p.relativeLength * 100)}%
                             </span>
                           </button>
@@ -463,8 +457,8 @@ function SliderRow({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between text-[11px]">
-        <span className="font-medium text-zinc-400">{label}</span>
-        <span className="rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] text-zinc-200">
+        <span className="font-medium text-[var(--text-secondary)]">{label}</span>
+        <span className="rounded bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-primary)]">
           {value}
           {suffix}
         </span>

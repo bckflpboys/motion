@@ -5,55 +5,110 @@
   --font-mono: var(--font-mono);
 }
 
+/* ============================================================
+   BESPOKE EDITORIAL / HARDWARE DRAFTING THEME SYSTEM
+   Zero purple AI-slop. Warm Stone Paper (Light) & Carbon Slate (Dark)
+   with International Signal Vermilion (#E8491D) + Cobalt & Forest accents.
+   ============================================================ */
+
 :root {
+  color-scheme: light;
+  --bg-page: #f4f1ea;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #ebe7de;
+  --bg-elevated: #faf8f3;
+  --bg-code: #141518;
+  --border-subtle: rgba(20, 20, 18, 0.1);
+  --border-strong: rgba(20, 20, 18, 0.2);
+  --text-primary: #141412;
+  --text-secondary: #5c5952;
+  --text-muted: #8a867c;
+  --accent: #e8491d;
+  --accent-hover: #d13b12;
+  --accent-soft: rgba(232, 73, 29, 0.11);
+  --accent-contrast: #ffffff;
+  --accent-2: #0f62fe;
+  --accent-2-soft: rgba(15, 98, 254, 0.11);
+  --accent-3: #0d7a5f;
+  --shadow-card: 0 1px 2px rgba(20, 20, 18, 0.04), 0 14px 34px -22px rgba(20, 20, 18, 0.18);
+  --grid-dot: rgba(20, 20, 18, 0.12);
+}
+
+html.dark {
   color-scheme: dark;
+  --bg-page: #0e0f11;
+  --bg-surface: #16171b;
+  --bg-surface-muted: #1e2026;
+  --bg-elevated: #1b1d22;
+  --bg-code: #0a0b0d;
+  --border-subtle: rgba(244, 241, 234, 0.09);
+  --border-strong: rgba(244, 241, 234, 0.2);
+  --text-primary: #f4f1ea;
+  --text-secondary: #a19d94;
+  --text-muted: #6f6c65;
+  --accent: #f25c2a;
+  --accent-hover: #ff6e3d;
+  --accent-soft: rgba(242, 92, 42, 0.15);
+  --accent-contrast: #ffffff;
+  --accent-2: #3b82f6;
+  --accent-2-soft: rgba(59, 130, 246, 0.16);
+  --accent-3: #22b580;
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 40px -22px rgba(0, 0, 0, 0.85);
+  --grid-dot: rgba(244, 241, 234, 0.09);
 }
 
 body {
-  background-color: #050508;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.studio-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.studio-inset {
+  background-color: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Tactile Canvas Backdrops */
+.canvas-paper {
+  background-color: #fbfaf6;
+  background-image: radial-gradient(circle at 1px 1px, rgba(20, 20, 18, 0.1) 1px, transparent 0);
+  background-size: 20px 20px;
+}
+
+.canvas-carbon {
+  background-color: #101114;
+  background-image: radial-gradient(circle at 1px 1px, rgba(244, 241, 234, 0.085) 1px, transparent 0);
+  background-size: 20px 20px;
+}
+
+.canvas-blueprint {
+  background-color: #0b2447;
   background-image:
-    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(139, 92, 246, 0.14), transparent 70%),
-    radial-gradient(ellipse 50% 35% at 85% 15%, rgba(34, 211, 238, 0.08), transparent 65%);
+    linear-gradient(to right, rgba(147, 197, 253, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(147, 197, 253, 0.11) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
-/* Elevated studio surface with subtle top specular hairline */
-.studio-surface {
-  background: linear-gradient(180deg, rgba(22, 22, 32, 0.92) 0%, rgba(12, 12, 18, 0.96) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 20px 50px -24px rgba(0, 0, 0, 0.85);
-}
-
-/* Canvas backdrops */
-.canvas-grid-dark {
-  background-color: #09090e;
-  background-image:
-    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.075) 1px, transparent 0);
-  background-size: 22px 22px;
-}
-
-.canvas-grid-light {
-  background-color: #f6f7fb;
-  background-image:
-    radial-gradient(circle at 1px 1px, rgba(15, 23, 42, 0.09) 1px, transparent 0);
-  background-size: 22px 22px;
-}
-
-.canvas-aurora {
+.canvas-warm {
   background:
-    radial-gradient(circle at 22% 18%, rgba(168, 85, 247, 0.22), transparent 52%),
-    radial-gradient(circle at 80% 82%, rgba(34, 211, 238, 0.16), transparent 54%),
-    #08080e;
+    radial-gradient(circle at 20% 20%, rgba(232, 73, 29, 0.09), transparent 55%),
+    radial-gradient(circle at 82% 82%, rgba(229, 169, 60, 0.1), transparent 55%),
+    #f2eee6;
 }
 
-/* Precision range sliders */
+/* Hardware-inspired Precision Range Sliders */
 input[type="range"].studio-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.11);
+  background: var(--border-strong);
   outline: none;
 }
 
@@ -63,19 +118,18 @@ input[type="range"].studio-slider::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: #ffffff;
-  border: 2px solid #a855f7;
-  box-shadow: 0 0 12px rgba(168, 85, 247, 0.55);
+  background: var(--accent);
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   cursor: pointer;
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  transition: transform 0.14s ease;
 }
 
 input[type="range"].studio-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-  box-shadow: 0 0 16px rgba(34, 211, 238, 0.7);
+  transform: scale(1.18);
 }
 
-/* Subtle custom scrollbars */
+/* Clean scrollbars */
 .studio-scroll::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -86,10 +140,6 @@ input[type="range"].studio-slider::-webkit-slider-thumb:hover {
 }
 
 .studio-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--border-strong);
   border-radius: 999px;
-}
-
-.studio-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
 }

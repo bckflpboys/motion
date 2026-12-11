@@ -8,10 +8,16 @@ import MotionSvgRenderer from './MotionSvgRenderer';
 interface PresetStripProps {
   doc: ParsedSvgDoc;
   config: AnimationConfig;
+  isDarkTheme: boolean;
   onSelectPreset: (preset: MotionPreset) => void;
 }
 
-export default function PresetStrip({ doc, config, onSelectPreset }: PresetStripProps) {
+export default function PresetStrip({
+  doc,
+  config,
+  isDarkTheme,
+  onSelectPreset,
+}: PresetStripProps) {
   return (
     <div className="studio-scroll flex gap-2.5 overflow-x-auto pb-2">
       {MOTION_PRESETS.map((preset) => {
@@ -21,24 +27,32 @@ export default function PresetStrip({ doc, config, onSelectPreset }: PresetStrip
           ...preset.config,
           playback: 'loop',
           duration: 2.2,
-          glowIntensity: 3,
+          glowIntensity: 0,
+          penTip: 'none',
         };
+
+        const needsContrastFlip =
+          isDarkTheme &&
+          !previewConfig.useGradient &&
+          previewConfig.strokeColor.toLowerCase() === '#141412';
 
         return (
           <button
             key={preset.id}
             onClick={() => onSelectPreset(preset)}
-            className={`group flex min-w-[152px] shrink-0 items-center gap-3 rounded-2xl border p-2.5 text-left transition-all ${
+            className={`group flex min-w-[156px] shrink-0 items-center gap-3 rounded-2xl border p-2.5 text-left transition-all ${
               active
-                ? 'border-violet-400/70 bg-gradient-to-b from-violet-500/20 to-violet-500/5 shadow-[0_0_28px_rgba(168,85,247,0.22)]'
-                : 'border-white/[0.08] bg-[#0D0D14] hover:border-white/20 hover:bg-white/[0.04]'
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-sm'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
             }`}
           >
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-black/60 p-1.5 ring-1 ring-white/10">
+            <div className="studio-inset flex h-11 w-11 shrink-0 items-center justify-center rounded-xl p-1.5">
               <MotionSvgRenderer
                 doc={doc}
                 config={previewConfig}
+                overrideColor={needsContrastFlip ? '#F4F1EA' : undefined}
                 disableGlow
+                disablePenTip
                 size={34}
               />
             </div>
@@ -50,9 +64,11 @@ export default function PresetStrip({ doc, config, onSelectPreset }: PresetStrip
                     background: `linear-gradient(135deg, ${preset.accent}, ${preset.accentTo})`,
                   }}
                 />
-                <span className="truncate text-xs font-bold text-white">{preset.name}</span>
+                <span className="truncate text-xs font-bold text-[var(--text-primary)]">
+                  {preset.name}
+                </span>
               </div>
-              <span className="mt-0.5 block truncate text-[10px] text-zinc-400">
+              <span className="mt-0.5 block truncate font-mono text-[10px] text-[var(--text-secondary)]">
                 {preset.badge}
               </span>
             </div>

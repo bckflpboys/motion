@@ -513,14 +513,78 @@ function extractSubpixelContours(
   return contours;
 }
 
+export interface RasterTraceResult {
+  svg: string;
+  extractedColors: string[];
+}
+
+/** Extract top 5 dominant non-background brand colors from image pixels */
+function extractDominantColors(
+  imgData: Uint8ClampedArray,
+  hasTransparency: boolean,
+  darkBackground: boolean
+): string[] {
+  const buckets = new Map<string, { count: number; r: number; g: number; b: number }>();
+
+  for (let i = 0; i < imgData.length; i += 16) {
+    const r = imgData[i];
+    const g = imgData[i + 1];
+    const b = imgData[i + 2];
+    const a = imgData[i + 3];
+    if (a < 140) continue;
+
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    // Skip obvious background pixels
+    if (!hasTransparency) {
+      if (darkBackground && lum < 28) continue;
+      if (!darkBackground && lum > 232) continue;
+    }
+
+    // Quantize to 24-level buckets so similar shades merge cleanly
+    const qr = Math.round(r / 24) * 24;
+    const qg = Math.round(g / 24) * 24;
+    const qb = Math.round(b / 24) * 24;
+    const key = `${qr},${qg},${qb}`;
+    const prev = buckets.get(key);
+    if (prev) {
+      prev.count++;
+      prev.r += r;
+      prev.g += g;
+      prev.b += b;
+    } else {
+      buckets.set(key, { count: 1, r, g, b });
+    }
+  }
+
+  const sorted = Array.from(buckets.values()).sort((a, b) => b.count - a.count);
+  const picked: { r: number; g: number; b: number; hex: string }[] = [];
+
+  const toHex = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+
+  for (const item of sorted) {
+    const r = item.r / item.count;
+    const g = item.g / item.count;
+    const b = item.b / item.count;
+    // Keep colors visually distinct from already picked colors
+    const tooClose = picked.some(
+      (p) => Math.hypot(p.r - r, p.g - g, p.b - b) < 55
+    );
+    if (tooClose) continue;
+    picked.push({ r, g, b, hex: `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase() });
+    if (picked.length >= 5) break;
+  }
+
+  return picked.map((p) => p.hex);
+}
+
 /**
- * Vectorize a raster image (PNG, JPG, WebP) entirely client-side into crisp SVG paths.
- * Uses HD sub-pixel Marching Squares + corner-aware straight-line & Bezier fitting!
+ * Vectorize a raster image (PNG, JPG, WebP) entirely client-side into crisp SVG paths,
+ * AND auto-extract the dominant brand colors from the uploaded artwork!
  */
 export async function traceRasterImageToSvg(
   imageSrc: string,
   settings: TraceSettings = DEFAULT_TRACE_SETTINGS
-): Promise<string> {
+): Promise<RasterTraceResult> {
   const img = await loadImage(imageSrc);
 
   const maxDim = QUALITY_MAX_DIM[settings.quality] ?? 720;
@@ -650,9 +714,14 @@ export async function traceRasterImageToSvg(
     throw new Error('No contours detected — try adjusting Threshold or Invert.');
   }
 
+  const extractedColors = extractDominantColors(imgData, hasTransparency, darkBackground);
+
   const pathMarkup = paths
-    .map((d) => `  <path d="${d}" fill="none" stroke="#a855f7" stroke-width="2" />`)
+    .map((d) => `  <path d="${d}" fill="none" stroke="${extractedColors[0] || '#E8491D'}" stroke-width="2" />`)
     .join('\n');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">\n${pathMarkup}\n</svg>`;
+  return {
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">\n${pathMarkup}\n</svg>`,
+    extractedColors,
+  };
 }

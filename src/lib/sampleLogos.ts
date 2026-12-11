@@ -11,7 +11,7 @@ export const SAMPLE_LOGOS: SampleLogo[] = [
     name: 'Africa Ticket',
     tag: 'Logo + Specks',
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 450">
-  <g transform="translate(0,450) scale(0.1,-0.1)" fill="none" stroke="#a855f7" stroke-width="95">
+  <g transform="translate(0,450) scale(0.1,-0.1)" fill="none" stroke="#E8491D" stroke-width="95">
     <path d="M1615 4250 c-3 -5 -38 -10 -78 -10 -204 -1 -362 -18 -402 -44 -13 -9 -32 -16 -41 -16 -9 0 -27 -9 -40 -19 -21 -17 -38 -19 -110 -16 -60 3 -91 8 -103 19 -29 26 -45 18 -71 -37 -21 -43 -33 -54 -67 -67 -45 -16 -93 -56 -93 -76 0 -6 -7 -18 -16 -25 -12 -10 -15 -24 -11 -53 4 -29 1 -47 -13 -66 -26 -36 -93 -81 -132 -89 -24 -5 -38 -16 -50 -41 -10 -19 -28 -40 -41 -46 -14 -8 -29 -30 -37 -56 -8 -24 -24 -51 -35 -60 -12 -9 -30 -36 -40 -60 -11 -24 -25 -47 -31 -53 -6 -5 -15 -23 -18 -38 -5 -22 -2 -32 16 -47 23 -18 27 -41 30 -150 1 -45 -27 -138 -48 -162 -16 -17 -16 -19 1 -38 12 -13 18 -34 17 -60 -2 -49 15 -80 45 -80 14 0 23 -6 23 -16 0 -8 7 -22 15 -30 8 -9 15 -13 15 -10 0 3 20 -15 45 -41 25 -25 45 -53 45 -63 0 -26 32 -79 52 -85 9 -3 56 -36 105 -72 126 -94 141 -99 211 -72 64 23 178 29 225 10 16 -6 35 -7 45 -2 56 28 115 51 130 51 10 0 23 5 30 12 6 6 49 14 95 16 l84 4 24 -33 c13 -19 29 -43 35 -54 13 -24 57 -30 120 -17 44 10 45 9 84 -31 40 -41 41 -43 24 -112 -4 -16 -8 -37 -9 -45 -3 -43 -19 -89 -31 -94 -21 -8 23 -85 82 -144 61 -60 90 -101 98 -137 4 -16 21 -58 37 -93 23 -50 27 -66 18 -80 -9 -15 -7 -29 10 -66 30 -69 27 -98 -14 -141 -20 -22 -37 -53 -41 -74 -4 -20 -13 -50 -20 -67 -7 -18 -14 -59 -15 -93 -2 -50 2 -67 23 -98 15 -21 43 -69 63 -108 20 -38 43 -77 50 -85 7 -8 13 -39 14 -69 1 -29 4 -58 8 -64 3 -5 7 -24 9 -41 8 -71 28 -119 71 -164 23 -26 48 -62 54 -81 7 -19 25 -55 40 -80 33 -50 36 -69 14 -77 -13 -5 -13 -8 0 -27 8 -12 15 -30 15 -41 0 -11 3 -16 6 -13 4 4 19 -2 34 -13 30 -22 65 -26 75 -10 3 6 24 10 45 10 21 0 41 4 45 10 3 5 43 8 89 7 56 -1 91 3 109 12 l27 14 0 1795 0 1794 -25 -6 c-17 -4 -27 -2 -31 8 -3 8 -26 16 -54 20 -31 4 -53 13 -59 24 -13 24 -108 23 -145 -2 -23 -14 -27 -23 -24 -53 2 -29 -2 -39 -24 -56 l-26 -20 -39 24 c-21 13 -63 28 -93 34 -43 9 -58 17 -67 37 -14 28 -110 65 -140 54 -22 -9 -103 23 -103 40 0 8 -5 14 -11 14 -5 0 -7 -5 -3 -11 5 -8 1 -8 -14 0 -34 18 -34 28 -2 51 32 23 40 54 15 64 -8 3 -15 12 -15 19 0 8 7 20 15 27 22 18 18 32 -5 20 -16 -9 -22 -8 -26 5 -7 17 -59 21 -69 5z" />
     <path d="M3420 4075 l0 -125 -402 -2 -403 -3 0 -70 0 -70 403 -3 402 -2 0 -130 0 -130 75 0 75 0 0 330 0 330 -75 0 -75 0 0 -125z" />
     <path d="M3463 3493 c20 -2 54 -2 75 0 20 2 3 4 -38 4 -41 0 -58 -2 -37 -4z" />
@@ -31,12 +31,12 @@ export const SAMPLE_LOGOS: SampleLogo[] = [
     name: 'Prism Cube',
     tag: 'Geometric',
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
-  <path d="M120 22 L206 72 L206 168 L120 218 L34 168 L34 72 Z" fill="none" stroke="#a855f7" stroke-width="5"/>
-  <path d="M120 22 L120 120 L206 72" fill="none" stroke="#a855f7" stroke-width="5"/>
-  <path d="M120 120 L34 72" fill="none" stroke="#a855f7" stroke-width="5"/>
-  <path d="M120 120 L120 218" fill="none" stroke="#a855f7" stroke-width="5"/>
-  <path d="M120 64 L168 92 L168 148 L120 176 L72 148 L72 92 Z" fill="none" stroke="#22d3ee" stroke-width="4"/>
-  <circle cx="120" cy="120" r="14" fill="none" stroke="#ec4899" stroke-width="4"/>
+  <path d="M120 22 L206 72 L206 168 L120 218 L34 168 L34 72 Z" fill="none" stroke="#E8491D" stroke-width="5"/>
+  <path d="M120 22 L120 120 L206 72" fill="none" stroke="#E8491D" stroke-width="5"/>
+  <path d="M120 120 L34 72" fill="none" stroke="#E8491D" stroke-width="5"/>
+  <path d="M120 120 L120 218" fill="none" stroke="#E8491D" stroke-width="5"/>
+  <path d="M120 64 L168 92 L168 148 L120 176 L72 148 L72 92 Z" fill="none" stroke="#0F62FE" stroke-width="4"/>
+  <circle cx="120" cy="120" r="14" fill="none" stroke="#0D7A5F" stroke-width="4"/>
 </svg>`,
   },
   {
@@ -44,10 +44,10 @@ export const SAMPLE_LOGOS: SampleLogo[] = [
     name: 'Kinetiq Mark',
     tag: 'Brand Icon',
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260">
-  <rect x="28" y="28" width="204" height="204" rx="52" fill="none" stroke="#a855f7" stroke-width="6"/>
-  <path d="M62 144 C78 144 82 88 100 88 C118 88 122 174 142 174 C162 174 168 96 184 96 C194 96 196 128 206 128" fill="none" stroke="#22d3ee" stroke-width="7"/>
-  <circle cx="206" cy="128" r="7" fill="none" stroke="#ec4899" stroke-width="5"/>
-  <path d="M72 192 L188 192" fill="none" stroke="#a855f7" stroke-width="5"/>
+  <rect x="28" y="28" width="204" height="204" rx="52" fill="none" stroke="#E8491D" stroke-width="6"/>
+  <path d="M62 144 C78 144 82 88 100 88 C118 88 122 174 142 174 C162 174 168 96 184 96 C194 96 196 128 206 128" fill="none" stroke="#0F62FE" stroke-width="7"/>
+  <circle cx="206" cy="128" r="7" fill="none" stroke="#0D7A5F" stroke-width="5"/>
+  <path d="M72 192 L188 192" fill="none" stroke="#E8491D" stroke-width="5"/>
 </svg>`,
   },
   {
@@ -55,11 +55,11 @@ export const SAMPLE_LOGOS: SampleLogo[] = [
     name: 'Aura Emblem',
     tag: 'Multi-Group',
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260">
-  <circle cx="130" cy="130" r="98" fill="none" stroke="#a855f7" stroke-width="5"/>
-  <path d="M130 48 L152 108 L212 130 L152 152 L130 212 L108 152 L48 130 L108 108 Z" fill="none" stroke="#ec4899" stroke-width="5"/>
-  <circle cx="130" cy="130" r="24" fill="none" stroke="#22d3ee" stroke-width="5"/>
-  <path d="M74 74 A78 78 0 0 1 186 74" fill="none" stroke="#a855f7" stroke-width="4"/>
-  <path d="M186 186 A78 78 0 0 1 74 186" fill="none" stroke="#a855f7" stroke-width="4"/>
+  <circle cx="130" cy="130" r="98" fill="none" stroke="#E8491D" stroke-width="5"/>
+  <path d="M130 48 L152 108 L212 130 L152 152 L130 212 L108 152 L48 130 L108 108 Z" fill="none" stroke="#0D7A5F" stroke-width="5"/>
+  <circle cx="130" cy="130" r="24" fill="none" stroke="#0F62FE" stroke-width="5"/>
+  <path d="M74 74 A78 78 0 0 1 186 74" fill="none" stroke="#E8491D" stroke-width="4"/>
+  <path d="M186 186 A78 78 0 0 1 74 186" fill="none" stroke="#E8491D" stroke-width="4"/>
   <circle cx="42" cy="46" r="1.4" fill="none" stroke="#ef4444" stroke-width="2"/>
   <circle cx="222" cy="216" r="1.2" fill="none" stroke="#ef4444" stroke-width="2"/>
 </svg>`,

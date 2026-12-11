@@ -12,11 +12,15 @@ import {
   CornerUpRight,
   Ruler,
   PenTool,
+  Ghost,
+  Rewind,
+  Crosshair,
 } from 'lucide-react';
 import {
   AnimationConfig,
   DrawOrder,
   EasingPreset,
+  PenTipStyle,
   PlaybackMode,
   TraceSettings,
 } from '@/types/motion';
@@ -25,6 +29,7 @@ import { getPresetTracePatch } from '@/lib/rasterTracer';
 
 interface ControlsPanelProps {
   config: AnimationConfig;
+  extractedColors?: string[];
   isRaster?: boolean;
   traceSettings?: TraceSettings;
   onChange: (patch: Partial<AnimationConfig>) => void;
@@ -37,26 +42,35 @@ const DRAW_ORDERS: { id: DrawOrder; label: string }[] = [
   { id: 'largest-first', label: 'Major' },
   { id: 'left-to-right', label: 'L → R' },
   { id: 'center-out', label: 'Radial' },
+  { id: 'custom', label: 'Click' },
+];
+
+const PEN_TIPS: { id: PenTipStyle; label: string }[] = [
+  { id: 'none', label: 'Off' },
+  { id: 'dot', label: 'Nib' },
+  { id: 'spark', label: 'Spark' },
+  { id: 'crosshair', label: 'CAD' },
 ];
 
 export default function ControlsPanel({
   config,
+  extractedColors = [],
   isRaster = false,
   traceSettings,
   onChange,
   onTraceSettingsChange,
 }: ControlsPanelProps) {
   return (
-    <div className="studio-surface studio-scroll flex h-full flex-col gap-4 overflow-y-auto rounded-2xl p-3.5 max-h-[600px]">
-      {/* Quick Straightness / Hand-Drawn Control when an image is uploaded */}
+    <div className="studio-card studio-scroll flex h-full flex-col gap-4 overflow-y-auto rounded-2xl p-3.5 max-h-[620px]">
+      {/* Line Feel / Straightness for Raster Uploads */}
       {isRaster && traceSettings && onTraceSettingsChange && (
-        <div className="space-y-2.5 rounded-xl border border-cyan-500/20 bg-cyan-500/[0.04] p-2.5">
+        <div className="studio-inset space-y-2.5 rounded-xl p-2.5">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+            <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
               <Ruler className="h-3 w-3" />
               Line Feel
             </span>
-            <div className="flex rounded-lg bg-black/50 p-0.5 text-[10px] font-semibold">
+            <div className="flex rounded-lg bg-[var(--bg-surface)] p-0.5 text-[10px] font-semibold">
               <button
                 onClick={() => {
                   onTraceSettingsChange(getPresetTracePatch('crisp'));
@@ -64,8 +78,8 @@ export default function ControlsPanel({
                 }}
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition ${
                   traceSettings.style === 'crisp'
-                    ? 'bg-cyan-400 text-zinc-950'
-                    : 'text-zinc-400 hover:text-white'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Ruler className="h-2.5 w-2.5" />
@@ -78,8 +92,8 @@ export default function ControlsPanel({
                 }}
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition ${
                   traceSettings.style === 'handdrawn'
-                    ? 'bg-violet-400 text-zinc-950'
-                    : 'text-zinc-400 hover:text-white'
+                    ? 'bg-[var(--text-primary)] text-[var(--bg-surface)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <PenTool className="h-2.5 w-2.5" />
@@ -104,29 +118,49 @@ export default function ControlsPanel({
         </div>
       )}
 
-      {/* Stroke & Gradient Swatches */}
+      {/* Stroke Color + Auto-Extracted Brand Palette */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-            <Palette className="h-3.5 w-3.5 text-violet-400" />
-            Stroke
+          <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <Palette className="h-3.5 w-3.5 text-[var(--accent)]" />
+            Ink Color
           </span>
           <button
             onClick={() => onChange({ useGradient: !config.useGradient })}
-            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition ${
+            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition ${
               config.useGradient
-                ? 'bg-gradient-to-r from-violet-500 to-cyan-400 text-zinc-950'
-                : 'border border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white'
+                ? 'bg-[var(--accent)] text-white'
+                : 'border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Gradient {config.useGradient ? 'ON' : 'OFF'}
+            Dual Tone {config.useGradient ? 'ON' : 'OFF'}
           </button>
         </div>
 
+        {/* Auto-extracted colors from uploaded logo! */}
+        {extractedColors.length > 0 && !config.useGradient && (
+          <div className="flex items-center gap-1.5 rounded-xl bg-[var(--bg-surface-muted)] px-2.5 py-1.5">
+            <span className="font-mono text-[9px] font-bold uppercase text-[var(--text-muted)]">
+              Logo
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {extractedColors.map((hex) => (
+                <button
+                  key={`ext-${hex}`}
+                  onClick={() => onChange({ strokeColor: hex, fillColor: hex })}
+                  className="h-5 w-5 rounded-full border border-[var(--border-strong)] transition hover:scale-110"
+                  style={{ backgroundColor: hex }}
+                  title={`Extracted ${hex}`}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
         {config.useGradient ? (
           <div className="grid grid-cols-2 gap-2">
-            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs">
-              <span className="text-zinc-400">From</span>
+            <label className="studio-inset flex cursor-pointer items-center justify-between rounded-xl px-2.5 py-1.5 text-xs">
+              <span className="text-[var(--text-secondary)]">Start</span>
               <input
                 type="color"
                 value={config.gradientFrom}
@@ -134,8 +168,8 @@ export default function ControlsPanel({
                 className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent"
               />
             </label>
-            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs">
-              <span className="text-zinc-400">To</span>
+            <label className="studio-inset flex cursor-pointer items-center justify-between rounded-xl px-2.5 py-1.5 text-xs">
+              <span className="text-[var(--text-secondary)]">End</span>
               <input
                 type="color"
                 value={config.gradientTo}
@@ -152,14 +186,14 @@ export default function ControlsPanel({
                 onClick={() => onChange({ strokeColor: hex, fillColor: hex })}
                 className={`h-6 w-6 rounded-full border-2 transition hover:scale-110 ${
                   config.strokeColor.toLowerCase() === hex.toLowerCase()
-                    ? 'border-white scale-110 shadow-[0_0_10px_rgba(255,255,255,0.4)]'
-                    : 'border-white/15'
+                    ? 'border-[var(--accent)] scale-110'
+                    : 'border-[var(--border-strong)]'
                 }`}
                 style={{ backgroundColor: hex }}
                 aria-label={hex}
               />
             ))}
-            <label className="flex h-6 w-6 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-dashed border-white/30 bg-white/5 text-[10px] text-zinc-300">
+            <label className="flex h-6 w-6 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-dashed border-[var(--border-strong)] text-[11px] text-[var(--text-secondary)]">
               +
               <input
                 type="color"
@@ -172,18 +206,67 @@ export default function ControlsPanel({
         )}
       </div>
 
-      {/* Fill Reveal & Corner Sharpness */}
-      <div className="grid grid-cols-1 gap-2">
-        <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-black/25 px-3 py-2">
-          <span className="flex items-center gap-2 text-xs font-medium text-zinc-200">
-            <CornerUpRight className="h-3.5 w-3.5 text-cyan-400" />
+      {/* Unexpected Pro Effects: Ghost Blueprint, Pen Tip Follower, Reverse, Fill, Corners */}
+      <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+        <div className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2">
+          <span className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+            <Crosshair className="h-3.5 w-3.5 text-[var(--accent)]" />
+            Pen Tip
+          </span>
+          <div className="flex rounded-lg bg-[var(--bg-surface-muted)] p-0.5 text-[10px] font-semibold">
+            {PEN_TIPS.map((tip) => (
+              <button
+                key={tip.id}
+                onClick={() => onChange({ penTip: tip.id })}
+                className={`rounded-md px-2 py-0.5 transition ${
+                  config.penTip === tip.id
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                    : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                {tip.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            onClick={() => onChange({ ghostGuide: !config.ghostGuide })}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold transition ${
+              config.ghostGuide
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Ghost className="h-3.5 w-3.5" />
+            Blueprint
+          </button>
+          <button
+            onClick={() => onChange({ reverse: !config.reverse })}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold transition ${
+              config.reverse
+                ? 'border-[var(--accent-2)] bg-[var(--accent-2-soft)] text-[var(--accent-2)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Rewind className="h-3.5 w-3.5" />
+            Reverse
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2">
+          <span className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+            <CornerUpRight className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
             Corners
           </span>
-          <div className="flex rounded-lg bg-white/[0.05] p-0.5 text-[10px] font-semibold">
+          <div className="flex rounded-lg bg-[var(--bg-surface-muted)] p-0.5 text-[10px] font-semibold">
             <button
               onClick={() => onChange({ lineJoin: 'miter', lineCap: 'butt' })}
               className={`rounded-md px-2 py-0.5 transition ${
-                config.lineJoin === 'miter' ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
+                config.lineJoin === 'miter'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                  : 'text-[var(--text-secondary)]'
               }`}
             >
               Sharp
@@ -191,7 +274,9 @@ export default function ControlsPanel({
             <button
               onClick={() => onChange({ lineJoin: 'round', lineCap: 'round' })}
               className={`rounded-md px-2 py-0.5 transition ${
-                config.lineJoin === 'round' ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
+                config.lineJoin === 'round'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                  : 'text-[var(--text-secondary)]'
               }`}
             >
               Soft
@@ -199,9 +284,9 @@ export default function ControlsPanel({
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-black/25 px-3 py-2">
-          <span className="flex items-center gap-2 text-xs font-medium text-zinc-200">
-            <PaintBucket className="h-3.5 w-3.5 text-amber-400" />
+        <div className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2">
+          <span className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+            <PaintBucket className="h-3.5 w-3.5 text-[var(--accent-3)]" />
             Fill Reveal
           </span>
           <div className="flex items-center gap-2">
@@ -216,7 +301,7 @@ export default function ControlsPanel({
             <button
               onClick={() => onChange({ fillReveal: !config.fillReveal })}
               className={`relative h-5 w-9 rounded-full transition ${
-                config.fillReveal ? 'bg-violet-500' : 'bg-white/15'
+                config.fillReveal ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
               }`}
             >
               <span
@@ -229,8 +314,8 @@ export default function ControlsPanel({
         </div>
       </div>
 
-      {/* Precision Sliders */}
-      <div className="space-y-3 border-t border-white/[0.06] pt-3">
+      {/* Sliders */}
+      <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
         <ControlSlider
           label="Thickness"
           value={config.strokeWidth}
@@ -259,32 +344,35 @@ export default function ControlsPanel({
           onChange={(v) =>
             onChange({
               stagger: v,
-              staggerMode: v === 0 ? 'none' : config.staggerMode === 'none' ? 'path' : config.staggerMode,
+              staggerMode:
+                v === 0 ? 'none' : config.staggerMode === 'none' ? 'path' : config.staggerMode,
             })
           }
         />
         <ControlSlider
-          label="Neon Glow"
+          label="Soft Glow"
           value={config.glowIntensity}
           min={0}
-          max={22}
+          max={20}
           step={1}
           onChange={(v) => onChange({ glowIntensity: v })}
         />
       </div>
 
       {/* Dash Mode */}
-      <div className="space-y-2 border-t border-white/[0.06] pt-3">
+      <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-            <Zap className="h-3.5 w-3.5 text-cyan-400" />
+          <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <Zap className="h-3.5 w-3.5 text-[var(--accent-2)]" />
             Stroke Style
           </span>
-          <div className="flex rounded-lg bg-black/40 p-0.5 text-[11px] ring-1 ring-white/[0.06]">
+          <div className="flex rounded-lg bg-[var(--bg-surface-muted)] p-0.5 text-[11px]">
             <button
               onClick={() => onChange({ dashMode: 'exact' })}
               className={`rounded-md px-2 py-0.5 font-semibold transition ${
-                config.dashMode === 'exact' ? 'bg-white/15 text-white' : 'text-zinc-400'
+                config.dashMode === 'exact'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                  : 'text-[var(--text-secondary)]'
               }`}
             >
               Full
@@ -292,7 +380,9 @@ export default function ControlsPanel({
             <button
               onClick={() => onChange({ dashMode: 'segments' })}
               className={`rounded-md px-2 py-0.5 font-semibold transition ${
-                config.dashMode === 'segments' ? 'bg-violet-500 text-white' : 'text-zinc-400'
+                config.dashMode === 'segments'
+                  ? 'bg-[var(--accent)] text-white'
+                  : 'text-[var(--text-secondary)]'
               }`}
             >
               Chase
@@ -312,9 +402,9 @@ export default function ControlsPanel({
       </div>
 
       {/* Visual Easing Curve Buttons */}
-      <div className="space-y-2 border-t border-white/[0.06] pt-3">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-          <Sparkles className="h-3.5 w-3.5 text-fuchsia-400" />
+      <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+        <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+          <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
           Easing
         </span>
         <div className="grid grid-cols-5 gap-1">
@@ -328,19 +418,14 @@ export default function ControlsPanel({
                 title={item.label}
                 className={`flex flex-col items-center gap-1 rounded-xl border py-2 transition ${
                   active
-                    ? 'border-violet-400/70 bg-violet-500/20 text-white'
-                    : 'border-white/[0.06] bg-white/[0.02] text-zinc-400 hover:border-white/15 hover:text-zinc-200'
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <svg width="24" height="20" viewBox="0 0 24 20" fill="none">
-                  <path
-                    d={item.path}
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
+                  <path d={item.path} stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                 </svg>
-                <span className="text-[9px] font-medium">{item.label}</span>
+                <span className="text-[9px] font-semibold">{item.label}</span>
               </button>
             );
           })}
@@ -348,8 +433,8 @@ export default function ControlsPanel({
       </div>
 
       {/* Playback Mode */}
-      <div className="space-y-2 border-t border-white/[0.06] pt-3">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+      <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
           Playback
         </span>
         <div className="grid grid-cols-3 gap-1.5">
@@ -365,8 +450,8 @@ export default function ControlsPanel({
               onClick={() => onChange({ playback: id })}
               className={`inline-flex items-center justify-center gap-1 rounded-xl border py-1.5 text-[11px] font-semibold transition ${
                 config.playback === id
-                  ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200'
-                  : 'border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:text-white'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Icon className="h-3 w-3" />
@@ -377,19 +462,19 @@ export default function ControlsPanel({
       </div>
 
       {/* Draw Sequence Order */}
-      <div className="space-y-2 border-t border-white/[0.06] pt-3">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+      <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
           Sequence
         </span>
-        <div className="grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-3 gap-1">
           {DRAW_ORDERS.map((ord) => (
             <button
               key={ord.id}
               onClick={() => onChange({ drawOrder: ord.id })}
               className={`rounded-lg border py-1.5 text-[10px] font-semibold transition ${
                 config.drawOrder === ord.id
-                  ? 'border-white/30 bg-white text-zinc-950'
-                  : 'border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:text-white'
+                  ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-surface)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {ord.label}
@@ -421,8 +506,8 @@ function ControlSlider({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between text-[11px]">
-        <span className="font-medium text-zinc-400">{label}</span>
-        <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-zinc-200">
+        <span className="font-medium text-[var(--text-secondary)]">{label}</span>
+        <span className="rounded bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-primary)]">
           {value}
           {suffix}
         </span>
