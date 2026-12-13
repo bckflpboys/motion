@@ -318,8 +318,12 @@ export default function MotionSvgRenderer({
                 style={{
                   strokeDasharray: dasharray,
                   strokeDashoffset,
-                  animation: animationValue,
-                  animationPlayState: playing ? 'running' : 'paused',
+                  animation:
+                    animationValue === 'none'
+                      ? 'none'
+                      : playing
+                        ? animationValue
+                        : `${animationValue} paused`,
                   cursor: isInteractiveEdit ? 'pointer' : undefined,
                   opacity: (hoveredPathId || hoveredClusterId) && !isHighlighted ? 0.28 : 1,
                   transition: 'opacity 140ms ease, stroke 140ms ease',

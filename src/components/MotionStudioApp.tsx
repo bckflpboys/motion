@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   Play,
   Pause,
@@ -20,6 +21,8 @@ import {
   X,
   ClipboardPaste,
   Compass,
+  Clapperboard,
+  Sparkles,
 } from 'lucide-react';
 import {
   AnimationConfig,
@@ -470,13 +473,29 @@ export default function MotionStudioApp() {
       {/* Crisp Editorial Sticky Header */}
       <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-page)]/85 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-sm">
-              <Compass className="h-4 w-4" />
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-sm">
+                <Compass className="h-4 w-4" />
+              </div>
+              <span className="text-sm font-extrabold tracking-tight text-[var(--text-primary)]">
+                Trace<span className="text-[var(--accent)]">Motion</span>
+              </span>
             </div>
-            <span className="text-sm font-extrabold tracking-tight text-[var(--text-primary)]">
-              Trace<span className="text-[var(--accent)]">Motion</span>
-            </span>
+
+            <div className="flex items-center gap-0.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--text-primary)] px-2.5 py-1 text-xs font-bold text-[var(--bg-surface)]">
+                <Sparkles className="h-3 w-3" />
+                Studio
+              </span>
+              <Link
+                href="/board"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] transition hover:text-[var(--accent)]"
+              >
+                <Clapperboard className="h-3 w-3" />
+                Board
+              </Link>
+            </div>
           </div>
 
           <nav className="hidden items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 md:flex">

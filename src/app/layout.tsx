@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import { Plus_Jakarta_Sans, JetBrains_Mono, Caveat } from 'next/font/google';
 import './globals.css';
 
 const jakarta = Plus_Jakarta_Sans({
@@ -14,10 +14,16 @@ const jetbrains = JetBrains_Mono({
   weight: ['400', '500', '600'],
 });
 
+const caveat = Caveat({
+  variable: '--font-hand',
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+});
+
 export const metadata: Metadata = {
-  title: 'TraceMotion — Precision Vector Motion Studio',
+  title: 'TraceMotion — Vector Motion & Explainer Video Board',
   description:
-    'Turn any logo, SVG, or raster graphic into crisp self-drawing line motion. Auto-clean specks, customize draw sequence, preview per-UI templates, and export code or video.',
+    'Turn any logo, SVG, or picture into crisp self-drawing motion. Build hand-drawn YouTube explainer animations on an interactive Board with timeline and video export.',
 };
 
 export default function RootLayout({
@@ -26,7 +32,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${jetbrains.variable} scroll-smooth`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${jakarta.variable} ${jetbrains.variable} ${caveat.variable} scroll-smooth`}
+    >
       <body className="min-h-screen font-sans antialiased selection:bg-[#E8491D]/20 selection:text-[#E8491D]">
         {children}
       </body>
