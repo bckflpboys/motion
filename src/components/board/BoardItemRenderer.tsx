@@ -3,6 +3,8 @@
 import React, { useEffect, useRef } from 'react';
 import { BoardItem } from '@/types/board';
 import { EvaluatedItemState, getPathProgress } from '@/lib/boardEngine';
+import { computeDocumentVisualFrame } from '@/lib/documentEngine';
+import { evaluateVideoStopState, formatVideoTime } from '@/lib/videoBoardEngine';
 
 export function BoardSvgItemPaths({
   item,
@@ -152,21 +154,398 @@ export function BoardSvgItemPaths({
   );
 }
 
-/** Render the inner visual content of any BoardItem (Image, Multi-line Text, or Vector SVG) */
+function BoardVideoVisual({
+  item,
+  currentTime,
+  drawProgress,
+  forceFull,
+  clipPrefix,
+  isBoardPlaying = false,
+  muteAudio = false,
+}: {
+  item: BoardItem;
+  currentTime: number;
+  drawProgress: number;
+  forceFull: boolean;
+  clipPrefix: string;
+  isBoardPlaying?: boolean;
+  muteAudio?: boolean;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const video = item.videoData!;
+  const localTime = Math.max(0, currentTime - item.startTime);
+  const evalVid = evaluateVideoStopState(video, localTime);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+
+    el.muted = muteAudio || video.muted || !evalVid.isPlayingClip;
+    el.volume = Math.max(0, Math.min(1, video.volume ?? 0.9));
+
+    const target = evalVid.sourceTime;
+    const diff = Math.abs(el.currentTime - target);
+
+    if (isBoardPlaying && evalVid.isPlayingClip) {
+      el.playbackRate = Math.max(0.25, Math.min(4, evalVid.playbackRate || 1));
+      if (diff > 0.32 && !el.seeking) {
+        try {
+          el.currentTime = target;
+        } catch {
+          // ignore before metadata
+        }
+      }
+      if (el.paused) {
+        el.play().catch(() => {});
+      }
+    } else {
+      if (!el.paused) el.pause();
+      // Smooth scrub during seek or paused scrubbing without thrashing decoder
+      const threshold = evalVid.mode === 'seek' ? 0.07 : 0.04;
+      if ((diff > threshold && !el.seeking) || diff > 0.7) {
+        try {
+          el.currentTime = target;
+        } catch {
+          // ignore before metadata
+        }
+      }
+    }
+  }, [
+    evalVid.sourceTime,
+    evalVid.isPlayingClip,
+    evalVid.playbackRate,
+    evalVid.mode,
+    isBoardPlaying,
+    muteAudio,
+    video.muted,
+    video.volume,
+  ]);
+
+  const clipId = `${clipPrefix}-vid-${item.id}`;
+  const shadowId = `${clipPrefix}-vid-sh-${item.id}`;
+  const radius = item.borderRadius ?? 12;
+  const clipW =
+    !forceFull && item.entranceStyle === 'wipe-right' ? item.width * drawProgress : item.width;
+  const hw = item.width / 2;
+  const hh = item.height / 2;
+
+  const progressRatio = Math.max(
+    0,
+    Math.min(1, evalVid.sourceTime / Math.max(0.1, video.videoDuration || 1))
+  );
+  const isSeeking = evalVid.mode === 'seek';
+  const seekForward = evalVid.seekRate >= 0;
+  const seekMult = Math.max(1, Math.abs(evalVid.seekRate));
+  const hudText = isSeeking
+    ? seekForward
+      ? `FF ${seekMult.toFixed(1)}× »`
+      : `« REW ${seekMult.toFixed(1)}×`
+    : formatVideoTime(evalVid.sourceTime);
+
+  return (
+    <g transform={evalVid.effectScale !== 1 ? `scale(${evalVid.effectScale.toFixed(4)})` : undefined}>
+      <defs>
+        <clipPath id={clipId}>
+          <rect x={-hw} y={-hh} width={clipW} height={item.height} rx={radius} ry={radius} />
+        </clipPath>
+        {video.frameShadow && (
+          <filter id={shadowId} x="-12%" y="-12%" width="124%" height="128%">
+            <feDropShadow dx="0" dy="8" stdDeviation="8" floodColor="#000000" floodOpacity="0.22" />
+          </filter>
+        )}
+      </defs>
+
+      {video.frameShadow && (
+        <rect
+          x={-hw}
+          y={-hh}
+          width={item.width}
+          height={item.height}
+          rx={radius}
+          fill="#111214"
+          filter={`url(#${shadowId})`}
+        />
+      )}
+
+      <g clipPath={`url(#${clipId})`}>
+        <foreignObject x={-hw} y={-hh} width={item.width} height={item.height}>
+          <video
+            ref={videoRef}
+            src={video.videoUrl}
+            poster={video.posterUrl}
+            playsInline
+            preload="auto"
+            muted={muteAudio || video.muted}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              display: 'block',
+              pointerEvents: 'none',
+              backgroundColor: '#0E0F11',
+            }}
+          />
+        </foreignObject>
+
+        {/* Optional brief flash overlay during Flash Seek / Whip FF */}
+        {evalVid.flashOpacity > 0.01 && (
+          <rect
+            x={-hw}
+            y={-hh}
+            width={item.width}
+            height={item.height}
+            fill="#FFFFFF"
+            opacity={evalVid.flashOpacity}
+            pointerEvents="none"
+          />
+        )}
+
+        {/* Sleek bottom video scrub progress bar */}
+        {video.showTimeHud && (
+          <g pointerEvents="none">
+            <rect
+              x={-hw}
+              y={hh - 4}
+              width={item.width}
+              height={4}
+              fill="rgba(0,0,0,0.45)"
+            />
+            <rect
+              x={-hw}
+              y={hh - 4}
+              width={item.width * progressRatio}
+              height={4}
+              fill={isSeeking ? '#E8491D' : '#FFFFFF'}
+            />
+          </g>
+        )}
+      </g>
+
+      {item.sketchFrame && (
+        <rect
+          x={-hw}
+          y={-hh}
+          width={item.width}
+          height={item.height}
+          rx={radius}
+          fill="none"
+          stroke={item.strokeColor}
+          strokeWidth={Math.max(2, item.strokeWidth)}
+          pointerEvents="none"
+        />
+      )}
+
+      {/* Timecode / FF>> / <<REW HUD Pill */}
+      {video.showTimeHud && (
+        <g transform={`translate(${hw - 50}, ${hh - 22})`} pointerEvents="none">
+          <rect
+            x={-44}
+            y={-11}
+            width={88}
+            height={22}
+            rx={11}
+            fill={isSeeking ? '#E8491D' : 'rgba(18,18,20,0.8)'}
+          />
+          <text
+            x={0}
+            y={1}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill="#FFFFFF"
+            fontSize={10}
+            fontWeight="700"
+            fontFamily="monospace"
+          >
+            {hudText}
+          </text>
+        </g>
+      )}
+    </g>
+  );
+}
+
+/** Render the inner visual content of any BoardItem (Video, Document, Image, Multi-line Text, or Vector SVG) */
 export function BoardItemVisual({
   item,
   state,
+  currentTime = 0,
+  isBoardPlaying = false,
+  muteAudio = false,
   forceFull = false,
   hideText = false,
   clipPrefix = 'clip',
 }: {
   item: BoardItem;
   state: EvaluatedItemState;
+  currentTime?: number;
+  isBoardPlaying?: boolean;
+  muteAudio?: boolean;
   forceFull?: boolean;
   hideText?: boolean;
   clipPrefix?: string;
 }) {
   const prog = forceFull ? 1 : state.drawProgress;
+
+  if (item.kind === 'video' && item.videoData) {
+    return (
+      <BoardVideoVisual
+        item={item}
+        currentTime={currentTime}
+        drawProgress={prog}
+        forceFull={forceFull}
+        clipPrefix={clipPrefix}
+        isBoardPlaying={isBoardPlaying}
+        muteAudio={muteAudio}
+      />
+    );
+  }
+
+  if (item.kind === 'document' && item.documentData) {
+    const doc = item.documentData;
+    const localTime = Math.max(0, currentTime - item.startTime);
+    const frame = computeDocumentVisualFrame(doc, localTime, item.width, item.height, prog);
+    const clipId = `${clipPrefix}-doc-${item.id}`;
+    const shadowId = `${clipPrefix}-doc-sh-${item.id}`;
+
+    const content = (
+      <g>
+        {/* Detective red yarn threads connecting pinned pages */}
+        {frame.yarnLines.map((yarn, idx) => {
+          const ex = yarn.x1 + (yarn.x2 - yarn.x1) * yarn.progress;
+          const ey = yarn.y1 + (yarn.y2 - yarn.y1) * yarn.progress;
+          return (
+            <line
+              key={`yarn-${idx}`}
+              x1={yarn.x1}
+              y1={yarn.y1}
+              x2={ex}
+              y2={ey}
+              stroke="#E8491D"
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
+          );
+        })}
+
+        {/* Animated document pages */}
+        {frame.cards.map((card) => {
+          const hw = card.width / 2;
+          const hh = card.height / 2;
+          const transforms = [
+            `translate(${card.x.toFixed(2)}, ${card.y.toFixed(2)})`,
+            card.rotation ? `rotate(${card.rotation.toFixed(2)})` : '',
+            card.skewY ? `skewY(${card.skewY.toFixed(2)})` : '',
+            `scale(${card.scaleX.toFixed(4)}, ${card.scaleY.toFixed(4)})`,
+          ]
+            .filter(Boolean)
+            .join(' ');
+
+          return (
+            <g key={card.key} transform={transforms} opacity={card.opacity}>
+              <rect
+                x={-hw}
+                y={-hh}
+                width={card.width}
+                height={card.height}
+                rx={4}
+                fill="#FFFFFF"
+                filter={doc.paperShadow ? `url(#${shadowId})` : undefined}
+              />
+              <image
+                href={card.dataUrl}
+                x={-hw}
+                y={-hh}
+                width={card.width}
+                height={card.height}
+                preserveAspectRatio="none"
+              />
+              <rect
+                x={-hw}
+                y={-hh}
+                width={card.width}
+                height={card.height}
+                rx={3}
+                fill="none"
+                stroke="rgba(20,20,18,0.18)"
+                strokeWidth={1.2}
+              />
+              {card.foldShade > 0.01 && (
+                <rect
+                  x={-hw}
+                  y={-hh}
+                  width={card.width}
+                  height={card.height}
+                  fill="#000000"
+                  opacity={Math.min(0.45, card.foldShade)}
+                  pointerEvents="none"
+                />
+              )}
+              {card.pinColor && (
+                <g transform={`translate(0, ${-hh + 10})`}>
+                  <circle r={6.5} fill={card.pinColor} stroke="#FFFFFF" strokeWidth={1.6} />
+                  <circle r={2} cx={-1.8} cy={-1.8} fill="#FFFFFF" opacity={0.65} />
+                </g>
+              )}
+            </g>
+          );
+        })}
+      </g>
+    );
+
+    return (
+      <g>
+        <defs>
+          {frame.clipToItemBounds && (
+            <clipPath id={clipId}>
+              <rect
+                x={-item.width / 2}
+                y={-item.height / 2}
+                width={item.width}
+                height={item.height}
+                rx={item.borderRadius ?? 8}
+              />
+            </clipPath>
+          )}
+          {doc.paperShadow && (
+            <filter id={shadowId} x="-15%" y="-15%" width="130%" height="135%">
+              <feDropShadow dx="0" dy="6" stdDeviation="7" floodColor="#000000" floodOpacity="0.2" />
+            </filter>
+          )}
+        </defs>
+
+        {frame.clipToItemBounds ? <g clipPath={`url(#${clipId})`}>{content}</g> : content}
+
+        {/* Crisp Page Number Pill */}
+        {doc.showPageBadge && frame.totalPages > 1 && (
+          <g
+            transform={`translate(${item.width / 2 - 44}, ${item.height / 2 - 19})`}
+            pointerEvents="none"
+          >
+            <rect
+              x={-34}
+              y={-11}
+              width={68}
+              height={22}
+              rx={11}
+              fill="rgba(20,20,18,0.8)"
+            />
+            <text
+              x={0}
+              y={1}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill="#FFFFFF"
+              fontSize={10.5}
+              fontWeight="700"
+              fontFamily="monospace"
+            >
+              p.{frame.activePageNumber}/{frame.totalPages}
+            </text>
+          </g>
+        )}
+      </g>
+    );
+  }
 
   if (item.kind === 'image' && item.imageUrl) {
     const clipId = `${clipPrefix}-${item.id}`;

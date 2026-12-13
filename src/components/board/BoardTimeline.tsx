@@ -33,6 +33,8 @@ interface BoardTimelineProps {
   selectedItemIds: string[];
   selectedCameraKfId: string | null;
   showCameraTrack?: boolean;
+  /** Stretchable track area height in px (controlled by parent drag handle) */
+  trackHeight?: number;
   dock: TimelineDock;
   onSeek: (time: number) => void;
   onTogglePlay: () => void;
@@ -71,6 +73,7 @@ export default function BoardTimeline({
   selectedItemIds,
   selectedCameraKfId,
   showCameraTrack = true,
+  trackHeight = 148,
   dock,
   onSeek,
   onTogglePlay,
@@ -218,30 +221,27 @@ export default function BoardTimeline({
             </span>
           </span>
 
-          <div className="hidden items-center gap-0.5 rounded-lg bg-[var(--bg-surface-muted)] p-0.5 sm:flex">
+          <select
+            value={playbackRate}
+            onChange={(e) => onPlaybackRateChange(Number(e.target.value))}
+            title="Playback speed"
+            className="h-7 rounded-lg bg-[var(--bg-surface-muted)] px-2 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none"
+          >
             {[0.5, 1, 1.5, 2].map((rate) => (
-              <button
-                key={rate}
-                onClick={() => onPlaybackRateChange(rate)}
-                className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold transition ${
-                  playbackRate === rate
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
+              <option key={rate} value={rate}>
                 {rate}×
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
         </div>
 
         <div className="flex items-center gap-1.5">
           <button
             onClick={onAddCameraKfAtCurrent}
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-2 text-[11px] font-bold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-white"
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-[11px] font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
             title="Drop a Camera Keyframe at current time"
           >
-            <Video className="h-3 w-3" />
+            <Video className="h-3 w-3 text-[var(--accent)]" />
             <span className="hidden sm:inline">+ Cam Key</span>
           </button>
 
@@ -258,16 +258,16 @@ export default function BoardTimeline({
           />
           <button
             onClick={() => audioInputRef.current?.click()}
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-[11px] font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-[11px] font-semibold text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
             title="Add voiceover or music audio track"
           >
-            <Music className="h-3 w-3 text-[var(--accent)]" />
+            <Music className="h-3 w-3" />
             <span className="hidden sm:inline">{project.audio ? 'Audio' : 'Voice'}</span>
           </button>
 
           <button
             onClick={() => onExtendDuration(4)}
-            className="inline-flex h-7 items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 font-mono text-[10px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="inline-flex h-7 items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 font-mono text-[10px] font-semibold text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
             title="Add 4 seconds to timeline"
           >
             <Plus className="h-3 w-3" /> 4s
@@ -276,23 +276,22 @@ export default function BoardTimeline({
           <div className="flex items-center gap-0.5 rounded-lg bg-[var(--bg-surface-muted)] p-0.5">
             {(
               [
-                { id: 'bottom', label: 'Below', icon: PanelBottom },
-                { id: 'top', label: 'Above', icon: PanelTop },
-                { id: 'overlay', label: 'On Board', icon: Layers },
+                { id: 'bottom', label: 'Dock Below', icon: PanelBottom },
+                { id: 'top', label: 'Dock Above', icon: PanelTop },
+                { id: 'overlay', label: 'Float On Board', icon: Layers },
               ] as { id: TimelineDock; label: string; icon: typeof PanelBottom }[]
             ).map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 onClick={() => onDockChange(id)}
-                title={`Place timeline ${label}`}
-                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold transition ${
+                title={label}
+                className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition ${
                   dock === id
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Icon className="h-3 w-3" />
-                <span className="hidden md:inline">{label}</span>
+                <Icon className="h-3.5 w-3.5" />
               </button>
             ))}
           </div>
@@ -316,7 +315,10 @@ export default function BoardTimeline({
               Tracks ({sortedTracks.length})
             </div>
 
-            <div className="studio-scroll max-h-[138px] overflow-y-auto">
+            <div
+              style={{ height: `${trackHeight}px` }}
+              className="studio-scroll overflow-y-auto"
+            >
               {/* Dedicated Cinema Camera Track Row (toggleable via View/Guides) */}
               {showCameraTrack && (
                 <div className="flex h-7 items-center justify-between gap-1 border-b border-[var(--border-subtle)] bg-[var(--accent-soft)]/60 px-2.5 text-[11px]">
@@ -437,7 +439,10 @@ export default function BoardTimeline({
               ))}
             </div>
 
-            <div className="studio-scroll relative max-h-[138px] overflow-y-auto">
+            <div
+              style={{ height: `${trackHeight}px` }}
+              className="studio-scroll relative overflow-y-auto"
+            >
               {/* Camera Keyframe Diamond Lane */}
               {showCameraTrack && (
                 <div className="relative flex h-7 items-center border-b border-[var(--border-subtle)] bg-[var(--accent-soft)]/30">

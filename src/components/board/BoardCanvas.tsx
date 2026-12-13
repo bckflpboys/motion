@@ -44,6 +44,7 @@ export interface BoardCanvasOverlayPrefs {
 interface BoardCanvasProps {
   project: BoardProject;
   currentTime: number;
+  isPlaying?: boolean;
   selectedItemIds: string[];
   tool: BoardTool;
   penColor: string;
@@ -121,6 +122,7 @@ type DragAction =
 export default function BoardCanvas({
   project,
   currentTime,
+  isPlaying = false,
   selectedItemIds,
   tool,
   penColor,
@@ -623,8 +625,9 @@ export default function BoardCanvas({
               item.y + item.height < 0 ||
               item.y > worldHeight;
 
-            // Always show parked off-board items & selected items faintly so user can easily grab them!
-            const showGhost = !state.visible && (isSelected || isOffBoard);
+            // Always show parked off-board items & selected items faintly so user can easily grab them
+            // (but respect explicit item.visible === false when user disabled an item/document on the board!)
+            const showGhost = item.visible && !state.visible && (isSelected || isOffBoard);
             if (!state.visible && !showGhost) return null;
 
             const cx = item.x + item.width / 2 + state.offsetX + state.jitterX;
@@ -705,6 +708,8 @@ export default function BoardCanvas({
                 <BoardItemVisual
                   item={item}
                   state={state}
+                  currentTime={currentTime}
+                  isBoardPlaying={isPlaying}
                   forceFull={showGhost}
                   hideText={editingTextId === item.id}
                   clipPrefix="brd"

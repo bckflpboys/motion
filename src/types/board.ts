@@ -70,11 +70,110 @@ export interface EvaluatedCameraState {
   rotation: number;
 }
 
+export type DocumentDisplayLayout =
+  | 'single'
+  | 'book-spread'
+  | 'side-by-side'
+  | 'stacked'
+  | 'grid'
+  | 'detective';
+
+export type DocumentFlipAnimation =
+  | 'page-turn'
+  | 'scroll-v'
+  | 'scroll-h'
+  | 'roulette'
+  | 'scatter'
+  | 'detective'
+  | 'card-stack'
+  | 'fan-spread'
+  | 'slide-deck'
+  | 'zoom-dive';
+
+export interface DocumentPage {
+  /** 1-indexed page number */
+  pageNumber: number;
+  dataUrl: string;
+  width: number;
+  height: number;
+  label?: string;
+}
+
+export interface DocumentStop {
+  id: string;
+  /** 1-indexed target page */
+  page: number;
+  /** Seconds to stay on this page before moving to the next stop */
+  stayDuration: number;
+  /** 'flip' animates to next stop; 'jump' cuts instantly to next stop */
+  transitionMode: 'flip' | 'jump';
+  /** Duration in seconds of the flip animation (used when transitionMode === 'flip') */
+  transitionDuration: number;
+  /** Optional per-stop animation override */
+  animation?: DocumentFlipAnimation;
+}
+
+export interface BoardDocumentData {
+  fileName: string;
+  fileType: 'pdf' | 'docx' | 'text' | 'images' | 'sample';
+  pages: DocumentPage[];
+  layout: DocumentDisplayLayout;
+  defaultAnimation: DocumentFlipAnimation;
+  /** Pages shown for multi-page layouts (side-by-side, stacked, grid, detective) */
+  selectedPages: number[];
+  /** Ordered stay -> flip/jump choreography stops */
+  stops: DocumentStop[];
+  showPageBadge: boolean;
+  paperShadow: boolean;
+}
+
+export type VideoTransitionStyle = 'seek' | 'whip-seek' | 'flash-cut';
+
+export interface VideoStop {
+  id: string;
+  /** Target timestamp inside the source video (seconds) */
+  videoTime: number;
+  /** How long (seconds) to stay/play at this stop on the board timeline */
+  stayDuration: number;
+  /** Play video normally or freeze-frame during stayDuration */
+  playMode: 'play' | 'freeze';
+  /** Playback rate during 'play' mode (e.g. 0.5, 1, 1.5, 2) */
+  playbackSpeed: number;
+  /** 'seek' visibly fast-forwards/rewinds to next stop; 'jump' cuts instantly */
+  transitionMode: 'seek' | 'jump';
+  /** Duration in seconds of the seek/fast-forward transition */
+  transitionDuration: number;
+  /** Optional per-stop seek style */
+  transitionStyle?: VideoTransitionStyle;
+}
+
+export interface BoardVideoData {
+  fileName: string;
+  videoUrl: string;
+  videoDuration: number;
+  naturalWidth: number;
+  naturalHeight: number;
+  posterUrl?: string;
+  muted: boolean;
+  volume: number;
+  defaultSeekStyle: VideoTransitionStyle;
+  showTimeHud: boolean;
+  frameShadow: boolean;
+  stops: VideoStop[];
+}
+
 export interface BoardItem {
   id: string;
   name: string;
-  kind: 'svg' | 'text' | 'freehand' | 'image';
-  sourceTag: 'premade' | 'upload-image' | 'upload-svg' | 'text' | 'freehand';
+  kind: 'svg' | 'text' | 'freehand' | 'image' | 'document' | 'video';
+  sourceTag:
+    | 'premade'
+    | 'upload-image'
+    | 'upload-svg'
+    | 'upload-doc'
+    | 'upload-video'
+    | 'text'
+    | 'freehand';
   /** Optional group identifier for linked multi-item groups */
   groupId?: string;
   viewBox: BBox;
@@ -86,6 +185,10 @@ export interface BoardItem {
   imageUrl?: string;
   borderRadius?: number;
   sketchFrame?: boolean;
+  /** Multi-page document data & animation stops when kind === 'document' */
+  documentData?: BoardDocumentData;
+  /** Uploaded video data & seek/jump choreography stops when kind === 'video' */
+  videoData?: BoardVideoData;
   x: number;
   y: number;
   width: number;

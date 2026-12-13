@@ -12,8 +12,7 @@ import {
   Redo2,
   Sun,
   Moon,
-  Film,
-  FileCode2,
+  Download,
   FolderOpen,
   Save,
   Sparkles,
@@ -26,8 +25,11 @@ import {
   PanelLeft,
   PanelRight,
   PanelBottom,
+  ChevronDown,
+  FilePlus2,
 } from 'lucide-react';
 import {
+  BoardAspectRatio,
   BoardItem,
   BoardProject,
   BoardSplitLayout,
@@ -46,10 +48,18 @@ import {
   createSvgBoardItem,
   createTextBoardItem,
   evaluateCameraAt,
-  exportBoardToStandaloneSvg,
-  exportBoardToWebm,
   pickTrackColor,
 } from '@/lib/boardEngine';
+import { reflowProjectToAspectRatio } from '@/lib/boardExportAdvanced';
+import {
+  createDocumentBoardItem,
+  createSampleDocumentData,
+  importDocxDocument,
+  importImagesAsDocument,
+  importPdfDocument,
+  importTextDocument,
+} from '@/lib/documentEngine';
+import { createVideoBoardItem, importVideoFile } from '@/lib/videoBoardEngine';
 import {
   DEFAULT_TRACE_SETTINGS,
   getPresetTracePatch,
@@ -64,6 +74,7 @@ import BoardCameraMonitor from './BoardCameraMonitor';
 import BoardTimeline from './BoardTimeline';
 import BoardLibraryPanel, { BoardUploadMode } from './BoardLibraryPanel';
 import BoardInspectorPanel from './BoardInspectorPanel';
+import BoardExportModal from './BoardExportModal';
 
 export default function BoardEditorApp() {
   const [isDarkTheme, setIsDarkTheme] = useState(false);
@@ -76,14 +87,24 @@ export default function BoardEditorApp() {
   const [tool, setTool] = useState<BoardTool>('select');
   const [dock, setDock] = useState<TimelineDock>('bottom');
 
-  // Flexible View Modes & Collapsible Studio Panels (calm, spacious Figma-like workspace)
+  // Flexible View Modes & Collapsible + Stretchable Studio Panels
   const [viewMode, setViewMode] = useState<BoardViewMode>('split');
   const [splitLayout, setSplitLayout] = useState<BoardSplitLayout>('pip-tr');
   const [showLeftPanel, setShowLeftPanel] = useState(true);
   const [showRightPanel, setShowRightPanel] = useState(true);
   const [showTimeline, setShowTimeline] = useState(true);
+  const [leftWidth, setLeftWidth] = useState(248);
+  const [rightWidth, setRightWidth] = useState(264);
+  const [timelineHeight, setTimelineHeight] = useState(152);
+  const [activeResize, setActiveResize] = useState<{
+    axis: 'left' | 'right' | 'timeline-bottom' | 'timeline-top';
+    startPos: number;
+    origSize: number;
+  } | null>(null);
   const [showCameraTrack, setShowCameraTrack] = useState(true);
   const [guidesMenuOpen, setGuidesMenuOpen] = useState(false);
+  const [fileMenuOpen, setFileMenuOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
   const [overlayPrefs, setOverlayPrefs] = useState<BoardCanvasOverlayPrefs>({
     cameraPath: 'dim',
     cameraFrame: 'show',
@@ -97,10 +118,11 @@ export default function BoardEditorApp() {
   const [loop, setLoop] = useState(true);
   const [playbackRate, setPlaybackRate] = useState(1);
 
-  // Upload & export state
+  // Upload & toast state
   const [uploadMode, setUploadMode] = useState<BoardUploadMode>('as-is');
   const [isTracing, setIsTracing] = useState(false);
-  const [exportPct, setExportPct] = useState<number | null>(null);
+  const [isImportingVideo, setIsImportingVideo] = useState(false);
+  const [docImportStatus, setDocImportStatus] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
@@ -124,6 +146,40 @@ export default function BoardEditorApp() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDarkTheme);
   }, [isDarkTheme]);
+
+  // Smooth drag-to-stretch resize handler for Left Sidebar, Right Sidebar, and Timeline
+  useEffect(() => {
+    if (!activeResize) return;
+    const isHorizontal = activeResize.axis === 'left' || activeResize.axis === 'right';
+    document.body.style.cursor = isHorizontal ? 'col-resize' : 'row-resize';
+    document.body.style.userSelect = 'none';
+
+    const onMove = (e: PointerEvent) => {
+      if (activeResize.axis === 'left') {
+        const dx = e.clientX - activeResize.startPos;
+        setLeftWidth(Math.max(195, Math.min(440, Math.round(activeResize.origSize + dx))));
+      } else if (activeResize.axis === 'right') {
+        const dx = activeResize.startPos - e.clientX;
+        setRightWidth(Math.max(225, Math.min(440, Math.round(activeResize.origSize + dx))));
+      } else if (activeResize.axis === 'timeline-bottom') {
+        const dy = activeResize.startPos - e.clientY;
+        setTimelineHeight(Math.max(96, Math.min(420, Math.round(activeResize.origSize + dy))));
+      } else if (activeResize.axis === 'timeline-top') {
+        const dy = e.clientY - activeResize.startPos;
+        setTimelineHeight(Math.max(96, Math.min(420, Math.round(activeResize.origSize + dy))));
+      }
+    };
+
+    const onUp = () => setActiveResize(null);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, [activeResize]);
 
   const commitProject = useCallback((updater: (prev: BoardProject) => BoardProject) => {
     setProject((prev) => {
@@ -886,32 +942,148 @@ export default function BoardEditorApp() {
     [commitProject, flashToast]
   );
 
-  const handleExportVideo = async () => {
-    if (!project || exportPct !== null) return;
-    setIsPlaying(false);
-    setExportPct(0);
-    try {
-      await exportBoardToWebm(project, (pct) => setExportPct(pct));
-      flashToast('Exported Camera WebM video!');
-    } catch {
-      flashToast('Video export failed');
-    } finally {
-      setExportPct(null);
-    }
-  };
+  // Import Uploaded Video (MP4 / WebM / MOV) with Seek & Jump Stops
+  const handleUploadVideoFile = useCallback(
+    async (file: File, dropX?: number, dropY?: number) => {
+      if (!project) return;
+      const curCam = evaluateCameraAt(project, currentTime);
+      const ink = BOARD_BG_STYLES[project.background].ink;
+      const cx = dropX ?? curCam.x;
+      const cy = dropY ?? curCam.y;
+      const maxZ = Math.max(0, ...project.items.map((i) => i.zIndex));
 
-  const handleExportSvg = () => {
+      setIsImportingVideo(true);
+      try {
+        const videoData = await importVideoFile(file);
+        const item = createVideoBoardItem({
+          video: videoData,
+          x: cx,
+          y: cy,
+          startTime: Math.min(Math.max(0, Math.round(currentTime * 10) / 10), project.duration - 1),
+          boardDuration: project.duration,
+          zIndex: maxZ + 1,
+          strokeColor: ink,
+        });
+        commitProject((prev) => ({ ...prev, items: [...prev.items, item] }));
+        setSelectedItemIds([item.id]);
+        setTool('select');
+        flashToast(`Imported video (${videoData.videoDuration.toFixed(1)}s)`);
+      } catch {
+        flashToast('Could not load video file');
+      } finally {
+        setIsImportingVideo(false);
+      }
+    },
+    [project, currentTime, commitProject, flashToast]
+  );
+
+  // Import Real Documents (PDF, DOCX, TXT/MD, Multi-Image Deck)
+  const handleUploadDocumentFiles = useCallback(
+    async (files: File[], dropX?: number, dropY?: number) => {
+      if (!project || files.length === 0) return;
+      const curCam = evaluateCameraAt(project, currentTime);
+      const ink = BOARD_BG_STYLES[project.background].ink;
+      const cx = dropX ?? curCam.x;
+      const cy = dropY ?? curCam.y;
+      const maxZ = Math.max(0, ...project.items.map((i) => i.zIndex));
+
+      try {
+        let docData;
+        const first = files[0];
+        const lower = first.name.toLowerCase();
+
+        if (files.length > 1 && files.every((f) => f.type.startsWith('image/'))) {
+          setDocImportStatus(`Loading ${files.length} pages…`);
+          docData = await importImagesAsDocument(files);
+        } else if (lower.endsWith('.pdf') || first.type === 'application/pdf') {
+          setDocImportStatus('Reading PDF…');
+          docData = await importPdfDocument(first, (cur, total) =>
+            setDocImportStatus(`Rendering page ${cur}/${total}…`)
+          );
+        } else if (lower.endsWith('.docx')) {
+          setDocImportStatus('Parsing Word doc…');
+          docData = await importDocxDocument(first);
+        } else if (
+          lower.endsWith('.txt') ||
+          lower.endsWith('.md') ||
+          lower.endsWith('.csv') ||
+          lower.endsWith('.json') ||
+          first.type.startsWith('text/')
+        ) {
+          setDocImportStatus('Paginating document…');
+          docData = await importTextDocument(first);
+        } else if (first.type.startsWith('image/')) {
+          setDocImportStatus('Creating page…');
+          docData = await importImagesAsDocument([first]);
+        } else {
+          flashToast('Use PDF, DOCX, TXT, MD, or images');
+          return;
+        }
+
+        const item = createDocumentBoardItem({
+          doc: docData,
+          x: cx,
+          y: cy,
+          startTime: Math.min(Math.max(0, Math.round(currentTime * 10) / 10), project.duration - 1),
+          boardDuration: project.duration,
+          zIndex: maxZ + 1,
+          strokeColor: ink,
+        });
+
+        commitProject((prev) => ({ ...prev, items: [...prev.items, item] }));
+        setSelectedItemIds([item.id]);
+        setTool('select');
+        flashToast(`Imported ${docData.pages.length}-page document`);
+      } catch {
+        flashToast('Could not import document');
+      } finally {
+        setDocImportStatus(null);
+      }
+    },
+    [project, currentTime, commitProject, flashToast]
+  );
+
+  const handleAddSampleDocument = useCallback(() => {
     if (!project) return;
-    const svg = exportBoardToStandaloneSvg(project);
-    const blob = new Blob([svg], { type: 'image/svg+xml' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${project.name.replace(/\s+/g, '-').toLowerCase()}-scene.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
-    flashToast('Downloaded animated .svg scene');
-  };
+    const curCam = evaluateCameraAt(project, currentTime);
+    const ink = BOARD_BG_STYLES[project.background].ink;
+    const maxZ = Math.max(0, ...project.items.map((i) => i.zIndex));
+    const docData = createSampleDocumentData();
+    const item = createDocumentBoardItem({
+      doc: docData,
+      x: curCam.x,
+      y: curCam.y,
+      startTime: Math.min(Math.max(0, Math.round(currentTime * 10) / 10), project.duration - 1),
+      boardDuration: project.duration,
+      zIndex: maxZ + 1,
+      strokeColor: ink,
+    });
+    commitProject((prev) => ({ ...prev, items: [...prev.items, item] }));
+    setSelectedItemIds([item.id]);
+    setTool('select');
+    flashToast('Loaded 10-page Sample Dossier');
+  }, [project, currentTime, commitProject, flashToast]);
+
+  const handleChangeAspectRatio = useCallback(
+    (ratio: BoardAspectRatio, reflowMode: 'intelligent' | 'fit' | 'vertical-stack' | 'keep') => {
+      commitProject((prev) => {
+        if (reflowMode === 'keep') {
+          return { ...prev, aspectRatio: ratio };
+        }
+        return reflowProjectToAspectRatio(prev, ratio, reflowMode);
+      });
+      flashToast(
+        reflowMode === 'vertical-stack'
+          ? `Stacked layout & camera for ${ratio}`
+          : reflowMode === 'intelligent'
+            ? `Intelligently reflowed layout & camera to ${ratio}`
+            : reflowMode === 'fit'
+              ? `Reflowed board to ${ratio}`
+              : `Changed ratio to ${ratio} (no reflow)`
+      );
+    },
+    [commitProject, flashToast]
+  );
 
   const handleSaveProject = () => {
     if (!project) return;
@@ -966,6 +1138,7 @@ export default function BoardEditorApp() {
       selectedItemIds={selectedItemIds}
       selectedCameraKfId={selectedCameraKfId}
       showCameraTrack={showCameraTrack}
+      trackHeight={timelineHeight}
       dock={dock}
       onSeek={handleSeek}
       onTogglePlay={() => setIsPlaying((p) => !p)}
@@ -1003,6 +1176,7 @@ export default function BoardEditorApp() {
     <BoardCanvas
       project={project}
       currentTime={currentTime}
+      isPlaying={isPlaying}
       selectedItemIds={selectedItemIds}
       tool={tool}
       penColor="#E8491D"
@@ -1024,7 +1198,28 @@ export default function BoardEditorApp() {
       }}
       onCreateFreehandPath={handleCreateFreehandPath}
       onDropFiles={(files, bx, by) => {
-        if (files[0]) handleUploadFile(files[0], bx, by);
+        const list = Array.from(files);
+        if (list.length === 0) return;
+        const firstLower = list[0].name.toLowerCase();
+        if (
+          list[0].type.startsWith('video/') ||
+          firstLower.endsWith('.mp4') ||
+          firstLower.endsWith('.webm') ||
+          firstLower.endsWith('.mov') ||
+          firstLower.endsWith('.m4v')
+        ) {
+          handleUploadVideoFile(list[0], bx, by);
+        } else if (
+          firstLower.endsWith('.pdf') ||
+          firstLower.endsWith('.docx') ||
+          firstLower.endsWith('.txt') ||
+          firstLower.endsWith('.md') ||
+          list.length > 1
+        ) {
+          handleUploadDocumentFiles(list, bx, by);
+        } else {
+          handleUploadFile(list[0], bx, by);
+        }
       }}
     />
   );
@@ -1049,14 +1244,33 @@ export default function BoardEditorApp() {
   };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[var(--bg-page)]">
-      {/* Slim, Airy Figma-Style Top Bar */}
+    <div
+      className="flex h-screen flex-col overflow-hidden bg-[var(--bg-page)]"
+      onPointerDown={() => {
+        if (fileMenuOpen) setFileMenuOpen(false);
+        if (guidesMenuOpen) setGuidesMenuOpen(false);
+      }}
+    >
+      {/* Hidden Project Import Input */}
+      <input
+        ref={importProjectRef}
+        type="file"
+        accept=".json"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) handleImportProject(f);
+          e.target.value = '';
+        }}
+      />
+
+      {/* Ultra-Calm Studio Header Bar */}
       <header className="z-40 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-        <div className="flex h-12 items-center justify-between gap-2 px-3">
-          {/* Left: Brand + Studio/Board Tabs + Panel Toggles */}
+        <div className="flex h-11 items-center justify-between gap-2 px-3">
+          {/* Left: Brand + Mode Switcher + File Menu */}
           <div className="flex items-center gap-2">
             <Link href="/" className="flex items-center gap-1.5">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-white">
+              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--accent)] text-white">
                 <Compass className="h-3.5 w-3.5" />
               </div>
               <span className="hidden text-xs font-extrabold tracking-tight text-[var(--text-primary)] sm:inline">
@@ -1067,52 +1281,95 @@ export default function BoardEditorApp() {
             <div className="flex items-center gap-0.5 rounded-lg bg-[var(--bg-surface-muted)] p-0.5">
               <Link
                 href="/"
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <Sparkles className="h-3 w-3" /> Studio
               </Link>
-              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-bold text-[var(--text-primary)] shadow-xs">
+              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-primary)] shadow-xs">
                 <Clapperboard className="h-3 w-3 text-[var(--accent)]" /> Board
               </span>
             </div>
 
-            <div className="hidden h-4 w-px bg-[var(--border-subtle)] md:block" />
+            {/* File Dropdown Menu */}
+            <div className="relative" onPointerDown={(e) => e.stopPropagation()}>
+              <button
+                onClick={() => setFileMenuOpen((v) => !v)}
+                className={`inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-medium transition ${
+                  fileMenuOpen
+                    ? 'bg-[var(--bg-surface-muted)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span>File</span>
+                <ChevronDown className="h-3 w-3 opacity-70" />
+              </button>
 
-            {/* Panel Visibility Toggles (Hide Left / Right / Timeline for instant space!) */}
-            <div className="hidden items-center gap-0.5 md:flex">
-              <button
-                onClick={() => setShowLeftPanel((v) => !v)}
-                title={showLeftPanel ? 'Hide Library panel' : 'Show Library panel'}
-                className={`rounded-lg p-1.5 transition ${
-                  showLeftPanel
-                    ? 'bg-[var(--bg-surface-muted)] text-[var(--text-primary)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <PanelLeft className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => setShowTimeline((v) => !v)}
-                title={showTimeline ? 'Hide Timeline' : 'Show Timeline'}
-                className={`rounded-lg p-1.5 transition ${
-                  showTimeline
-                    ? 'bg-[var(--bg-surface-muted)] text-[var(--text-primary)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <PanelBottom className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => setShowRightPanel((v) => !v)}
-                title={showRightPanel ? 'Hide Inspector panel' : 'Show Inspector panel'}
-                className={`rounded-lg p-1.5 transition ${
-                  showRightPanel
-                    ? 'bg-[var(--bg-surface-muted)] text-[var(--text-primary)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <PanelRight className="h-3.5 w-3.5" />
-              </button>
+              {fileMenuOpen && (
+                <div className="studio-card absolute left-0 top-8 z-50 w-52 rounded-xl p-1.5 text-[11px] shadow-xl">
+                  <button
+                    onClick={() => {
+                      const next = buildStarterProject('blank');
+                      commitProject(() => next);
+                      setSelectedItemIds([]);
+                      setCurrentTime(0);
+                      setFileMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
+                  >
+                    <FilePlus2 className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    New Blank Board
+                  </button>
+                  <button
+                    onClick={() => {
+                      const next = buildStarterProject('explainer');
+                      commitProject(() => next);
+                      setSelectedItemIds([]);
+                      setCurrentTime(0);
+                      setIsPlaying(true);
+                      setFileMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
+                  >
+                    <Clapperboard className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    YouTube 16:9 Starter
+                  </button>
+                  <button
+                    onClick={() => {
+                      const next = buildStarterProject('shorts');
+                      commitProject(() => next);
+                      setSelectedItemIds([]);
+                      setCurrentTime(0);
+                      setIsPlaying(true);
+                      setFileMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
+                  >
+                    <Clapperboard className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    Shorts 9:16 Starter
+                  </button>
+                  <div className="my-1 h-px bg-[var(--border-subtle)]" />
+                  <button
+                    onClick={() => {
+                      importProjectRef.current?.click();
+                      setFileMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    Open Project (.json)
+                  </button>
+                  <button
+                    onClick={() => {
+                      handleSaveProject();
+                      setFileMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
+                  >
+                    <Save className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    Save Project (.json)
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1165,8 +1422,46 @@ export default function BoardEditorApp() {
             </div>
           </div>
 
-          {/* Right: Theme + Project File + Export */}
+          {/* Right: Panel Toggles + Theme + Export Studio Button */}
           <div className="flex items-center gap-1">
+            <div className="hidden items-center gap-0.5 md:flex">
+              <button
+                onClick={() => setShowLeftPanel((v) => !v)}
+                title={showLeftPanel ? 'Hide Library' : 'Show Library'}
+                className={`rounded-lg p-1.5 transition ${
+                  showLeftPanel
+                    ? 'bg-[var(--bg-surface-muted)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <PanelLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => setShowTimeline((v) => !v)}
+                title={showTimeline ? 'Hide Timeline' : 'Show Timeline'}
+                className={`rounded-lg p-1.5 transition ${
+                  showTimeline
+                    ? 'bg-[var(--bg-surface-muted)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <PanelBottom className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => setShowRightPanel((v) => !v)}
+                title={showRightPanel ? 'Hide Inspector' : 'Show Inspector'}
+                className={`rounded-lg p-1.5 transition ${
+                  showRightPanel
+                    ? 'bg-[var(--bg-surface-muted)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <PanelRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="hidden h-4 w-px bg-[var(--border-subtle)] md:block" />
+
             <button
               onClick={() => setIsDarkTheme((d) => !d)}
               className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -1175,78 +1470,96 @@ export default function BoardEditorApp() {
               {isDarkTheme ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             </button>
 
-            <input
-              ref={importProjectRef}
-              type="file"
-              accept=".json"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handleImportProject(f);
-                e.target.value = '';
+            <button
+              onClick={() => {
+                setIsPlaying(false);
+                setExportModalOpen(true);
               }}
-            />
-            <button
-              onClick={() => importProjectRef.current?.click()}
-              title="Open Project (.json)"
-              className="hidden h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] md:flex"
+              className="ml-0.5 inline-flex h-7 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 text-[11px] font-bold text-white transition hover:bg-[var(--accent-hover)]"
             >
-              <FolderOpen className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={handleSaveProject}
-              title="Save Project (.json)"
-              className="hidden h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] md:flex"
-            >
-              <Save className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={handleExportSvg}
-              title="Export animated .svg scene"
-              className="hidden h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] sm:inline-flex"
-            >
-              <FileCode2 className="h-3.5 w-3.5" />
-              SVG
-            </button>
-
-            <button
-              onClick={handleExportVideo}
-              disabled={exportPct !== null}
-              className="ml-1 inline-flex h-7 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 text-[11px] font-bold text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-65"
-            >
-              <Film className="h-3.5 w-3.5" />
-              {exportPct !== null ? `${exportPct}%` : 'Export'}
+              <Download className="h-3.5 w-3.5" />
+              Export
             </button>
           </div>
         </div>
       </header>
 
-      {/* Full-Bleed Edge-to-Edge Studio Body */}
+      {/* Full-Bleed Edge-to-Edge Studio Body with Stretchable Panels */}
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {showTimeline && dock === 'top' && (
-          <div className="shrink-0 border-b border-[var(--border-subtle)]">{timelineElement}</div>
+          <div className="shrink-0">
+            {timelineElement}
+            <div
+              onPointerDown={(e) => {
+                e.preventDefault();
+                setActiveResize({
+                  axis: 'timeline-top',
+                  startPos: e.clientY,
+                  origSize: timelineHeight,
+                });
+              }}
+              onDoubleClick={() => setTimelineHeight(152)}
+              title="Drag to resize timeline (double-click to reset)"
+              className="group relative h-1.5 cursor-row-resize border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] transition hover:bg-[var(--accent)]/35"
+            >
+              <div className="mx-auto mt-0.5 h-0.5 w-10 rounded-full bg-[var(--border-strong)] opacity-40 transition group-hover:bg-[var(--accent)] group-hover:opacity-100" />
+            </div>
+          </div>
         )}
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          {/* Collapsible Left Library Rail */}
+          {/* Stretchable Left Library Rail */}
           {showLeftPanel && (
-            <aside className="hidden w-[252px] shrink-0 overflow-hidden border-r border-[var(--border-subtle)] md:block">
-              <BoardLibraryPanel
-                isTracing={isTracing}
-                uploadMode={uploadMode}
-                onUploadModeChange={setUploadMode}
-                onAddPremadeAsset={handleAddPremadeAsset}
-                onAddText={handleAddText}
-                onUploadFile={(f) => handleUploadFile(f)}
-                onLoadStarterScene={(preset) => {
-                  const next = buildStarterProject(preset);
-                  commitProject(() => next);
-                  setSelectedItemIds([]);
-                  setCurrentTime(0);
-                  setIsPlaying(true);
+            <>
+              <aside
+                style={{ width: `${leftWidth}px` }}
+                className="hidden shrink-0 overflow-hidden md:block"
+              >
+                <BoardLibraryPanel
+                  isTracing={isTracing}
+                  isImportingVideo={isImportingVideo}
+                  docImportStatus={docImportStatus}
+                  uploadMode={uploadMode}
+                  documents={project.items.filter((it) => it.kind === 'document')}
+                  videos={project.items.filter((it) => it.kind === 'video')}
+                  selectedItemIds={selectedItemIds}
+                  onUploadModeChange={setUploadMode}
+                  onAddPremadeAsset={handleAddPremadeAsset}
+                  onAddText={handleAddText}
+                  onUploadFile={(f) => handleUploadFile(f)}
+                  onUploadVideoFile={(f) => handleUploadVideoFile(f)}
+                  onUploadDocumentFiles={(files) => handleUploadDocumentFiles(files)}
+                  onAddSampleDocument={handleAddSampleDocument}
+                  onSelectDocument={(id) => setSelectedItemIds([id])}
+                  onToggleDocumentEnabled={(id, visible) =>
+                    commitProject((prev) => ({
+                      ...prev,
+                      items: prev.items.map((it) => (it.id === id ? { ...it, visible } : it)),
+                    }))
+                  }
+                  onLoadStarterScene={(preset) => {
+                    const next = buildStarterProject(preset);
+                    commitProject(() => next);
+                    setSelectedItemIds([]);
+                    setCurrentTime(0);
+                    setIsPlaying(true);
+                  }}
+                />
+              </aside>
+              <div
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  setActiveResize({
+                    axis: 'left',
+                    startPos: e.clientX,
+                    origSize: leftWidth,
+                  });
                 }}
+                onDoubleClick={() => setLeftWidth(248)}
+                title="Drag to stretch Library panel (double-click to reset)"
+                className="hidden w-1 shrink-0 cursor-col-resize bg-[var(--border-subtle)] transition hover:bg-[var(--accent)] md:block"
               />
-            </aside>
+            </>
           )}
 
           {/* Expansive Center Viewport */}
@@ -1318,7 +1631,10 @@ export default function BoardEditorApp() {
                 )}
 
                 {/* Guides / Overlays Dim & Hide Popover Button */}
-                <div className="relative border-l border-[var(--border-subtle)] pl-1">
+                <div
+                  className="relative border-l border-[var(--border-subtle)] pl-1"
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
                   <button
                     onClick={() => setGuidesMenuOpen((o) => !o)}
                     title="Show, Dim, or Hide Camera path, frame, and grids"
@@ -1422,6 +1738,7 @@ export default function BoardEditorApp() {
                 <BoardCameraMonitor
                   project={project}
                   currentTime={currentTime}
+                  isPlaying={isPlaying}
                   isCameraOnly
                   onExitCameraOnly={() => setViewMode('split')}
                 />
@@ -1433,6 +1750,7 @@ export default function BoardEditorApp() {
                   <BoardCameraMonitor
                     project={project}
                     currentTime={currentTime}
+                    isPlaying={isPlaying}
                     compact
                     draggablePip
                     onClosePip={() => setViewMode('board')}
@@ -1453,6 +1771,7 @@ export default function BoardEditorApp() {
                         <BoardCameraMonitor
                           project={project}
                           currentTime={currentTime}
+                          isPlaying={isPlaying}
                           onExpandCamera={() => setViewMode('camera')}
                         />
                       </div>
@@ -1465,6 +1784,7 @@ export default function BoardEditorApp() {
                         <BoardCameraMonitor
                           project={project}
                           currentTime={currentTime}
+                          isPlaying={isPlaying}
                           onExpandCamera={() => setViewMode('camera')}
                         />
                       </div>
@@ -1474,57 +1794,117 @@ export default function BoardEditorApp() {
               )}
 
               {showTimeline && dock === 'overlay' && (
-                <div className="absolute right-3 bottom-3 left-3 z-40">{timelineElement}</div>
+                <div className="absolute right-3 bottom-3 left-3 z-40">
+                  <div
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      setActiveResize({
+                        axis: 'timeline-bottom',
+                        startPos: e.clientY,
+                        origSize: timelineHeight,
+                      });
+                    }}
+                    onDoubleClick={() => setTimelineHeight(152)}
+                    title="Drag to stretch overlay timeline"
+                    className="mx-auto mb-1 h-1.5 w-14 cursor-row-resize rounded-full bg-[var(--border-strong)]/70 transition hover:bg-[var(--accent)]"
+                  />
+                  {timelineElement}
+                </div>
               )}
             </div>
           </div>
 
-          {/* Collapsible Right Inspector Rail */}
+          {/* Stretchable Right Inspector Rail */}
           {showRightPanel && (
-            <aside className="hidden w-[264px] shrink-0 overflow-hidden border-l border-[var(--border-subtle)] md:block">
-              <BoardInspectorPanel
-                project={project}
-                currentTime={currentTime}
-                selectedItems={selectedItems}
-                selectedCameraKfId={selectedCameraKfId}
-                isConvertingImage={isTracing}
-                onUpdateProject={(patch) => commitProject((prev) => ({ ...prev, ...patch }))}
-                onUpdateItem={handleUpdateItem}
-                onScaleItems={handleScaleItems}
-                onAlignSelected={handleAlignSelected}
-                onGroupSelected={handleGroupSelected}
-                onUngroupSelected={handleUngroupSelected}
-                onCascadeSelectedTiming={handleCascadeSelectedTiming}
-                onToggleLockSelected={(lock) =>
-                  commitProject((prev) => ({
-                    ...prev,
-                    items: prev.items.map((it) =>
-                      selectedItemIds.includes(it.id) ? { ...it, locked: lock } : it
-                    ),
-                  }))
-                }
-                onConvertImageMode={handleConvertImageMode}
-                onDuplicateSelected={handleDuplicateSelected}
-                onDeleteSelected={handleDeleteSelected}
-                onUpdateCameraLive={handleUpdateCameraLive}
-                onAddCameraKfAtCurrent={handleAddCameraKfAtCurrent}
-                onUpdateCameraKf={handleUpdateCameraKf}
-                onDeleteCameraKf={handleDeleteCameraKf}
-                onSelectCameraKf={(kfId, t) => {
-                  setSelectedCameraKfId(kfId);
-                  handleSeek(t);
+            <>
+              <div
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  setActiveResize({
+                    axis: 'right',
+                    startPos: e.clientX,
+                    origSize: rightWidth,
+                  });
                 }}
-                onFocusCameraOnSelected={handleFocusCameraOnSelected}
-                onResetCameraOverview={handleResetCameraOverview}
+                onDoubleClick={() => setRightWidth(264)}
+                title="Drag to stretch Inspector panel (double-click to reset)"
+                className="hidden w-1 shrink-0 cursor-col-resize bg-[var(--border-subtle)] transition hover:bg-[var(--accent)] md:block"
               />
-            </aside>
+              <aside
+                style={{ width: `${rightWidth}px` }}
+                className="hidden shrink-0 overflow-hidden md:block"
+              >
+                <BoardInspectorPanel
+                  project={project}
+                  currentTime={currentTime}
+                  selectedItems={selectedItems}
+                  selectedCameraKfId={selectedCameraKfId}
+                  isConvertingImage={isTracing}
+                  onUpdateProject={(patch) => commitProject((prev) => ({ ...prev, ...patch }))}
+                  onChangeAspectRatio={handleChangeAspectRatio}
+                  onUpdateItem={handleUpdateItem}
+                  onScaleItems={handleScaleItems}
+                  onAlignSelected={handleAlignSelected}
+                  onGroupSelected={handleGroupSelected}
+                  onUngroupSelected={handleUngroupSelected}
+                  onCascadeSelectedTiming={handleCascadeSelectedTiming}
+                  onToggleLockSelected={(lock) =>
+                    commitProject((prev) => ({
+                      ...prev,
+                      items: prev.items.map((it) =>
+                        selectedItemIds.includes(it.id) ? { ...it, locked: lock } : it
+                      ),
+                    }))
+                  }
+                  onConvertImageMode={handleConvertImageMode}
+                  onDuplicateSelected={handleDuplicateSelected}
+                  onDeleteSelected={handleDeleteSelected}
+                  onUpdateCameraLive={handleUpdateCameraLive}
+                  onAddCameraKfAtCurrent={handleAddCameraKfAtCurrent}
+                  onUpdateCameraKf={handleUpdateCameraKf}
+                  onDeleteCameraKf={handleDeleteCameraKf}
+                  onSelectCameraKf={(kfId, t) => {
+                    setSelectedCameraKfId(kfId);
+                    handleSeek(t);
+                  }}
+                  onFocusCameraOnSelected={handleFocusCameraOnSelected}
+                  onResetCameraOverview={handleResetCameraOverview}
+                />
+              </aside>
+            </>
           )}
         </div>
 
         {showTimeline && dock === 'bottom' && (
-          <div className="shrink-0 border-t border-[var(--border-subtle)]">{timelineElement}</div>
+          <div className="shrink-0">
+            <div
+              onPointerDown={(e) => {
+                e.preventDefault();
+                setActiveResize({
+                  axis: 'timeline-bottom',
+                  startPos: e.clientY,
+                  origSize: timelineHeight,
+                });
+              }}
+              onDoubleClick={() => setTimelineHeight(152)}
+              title="Drag to stretch timeline height (double-click to reset)"
+              className="group relative h-1.5 cursor-row-resize border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] transition hover:bg-[var(--accent)]/35"
+            >
+              <div className="mx-auto mt-0.5 h-0.5 w-10 rounded-full bg-[var(--border-strong)] opacity-40 transition group-hover:bg-[var(--accent)] group-hover:opacity-100" />
+            </div>
+            {timelineElement}
+          </div>
         )}
       </main>
+
+      {/* Multi-Format Export Studio Modal */}
+      <BoardExportModal
+        open={exportModalOpen}
+        project={project}
+        currentTime={currentTime}
+        onClose={() => setExportModalOpen(false)}
+        onExportSuccess={flashToast}
+      />
 
       {toast && (
         <div className="fixed right-5 bottom-5 z-50 rounded-xl bg-[var(--text-primary)] px-4 py-2 text-xs font-bold text-[var(--bg-surface)] shadow-xl">

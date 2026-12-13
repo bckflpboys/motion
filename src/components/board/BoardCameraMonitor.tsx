@@ -13,6 +13,7 @@ import { BoardItemVisual } from './BoardItemRenderer';
 interface BoardCameraMonitorProps {
   project: BoardProject;
   currentTime: number;
+  isPlaying?: boolean;
   compact?: boolean;
   /** Enables free drag + resize when floating as a PiP overlay */
   draggablePip?: boolean;
@@ -25,6 +26,7 @@ interface BoardCameraMonitorProps {
 export default function BoardCameraMonitor({
   project,
   currentTime,
+  isPlaying = false,
   compact = false,
   draggablePip = false,
   onClosePip,
@@ -191,7 +193,14 @@ export default function BoardCameraMonitor({
                   transform={`translate(${cx}, ${cy}) rotate(${rot}) scale(${sx}, ${sy})`}
                   opacity={state.opacity}
                 >
-                  <BoardItemVisual item={item} state={state} clipPrefix="cam" />
+                  <BoardItemVisual
+                    item={item}
+                    state={state}
+                    currentTime={currentTime}
+                    isBoardPlaying={isPlaying}
+                    muteAudio={!isCameraOnly}
+                    clipPrefix="cam"
+                  />
                 </g>
               );
             })}

@@ -819,6 +819,13 @@ export async function exportBoardToWebm(
 
   const compiled = await Promise.all(
     sortedItems.map(async (item) => {
+      if (item.kind === 'document' || item.kind === 'video') {
+        return {
+          item,
+          imgEl: null as HTMLImageElement | null,
+          nodes: [] as { path2d: Path2D; el: SVGPathElement; relMatrix: DOMMatrix | null; length: number }[],
+        };
+      }
       if (item.kind === 'image' && item.imageUrl) {
         const imgEl = await new Promise<HTMLImageElement | null>((resolve) => {
           const im = new Image();
@@ -1193,6 +1200,29 @@ export function exportBoardToStandaloneSvg(project: BoardProject): string {
     const cy = item.y + item.height / 2;
     const flipScale = `${item.flipX ? -1 : 1},${item.flipY ? -1 : 1}`;
     const groupTransform = `translate(${cx.toFixed(1)},${cy.toFixed(1)}) rotate(${item.rotation}) scale(${flipScale})`;
+
+    if (item.kind === 'video' && item.videoData?.posterUrl) {
+      const cls = `b-vid-${idx}`;
+      styleRules.push(
+        `  .${cls} { opacity: 0; animation: b-fade ${Math.max(0.2, item.drawDuration).toFixed(2)}s ease ${item.startTime.toFixed(2)}s forwards; }`
+      );
+      itemEls.push(
+        `  <g transform="${groupTransform}" class="${cls}"><image href="${item.videoData.posterUrl}" x="${(-item.width / 2).toFixed(1)}" y="${(-item.height / 2).toFixed(1)}" width="${item.width}" height="${item.height}" preserveAspectRatio="xMidYMid slice" /></g>`
+      );
+      return;
+    }
+
+    if (item.kind === 'document' && item.documentData && item.documentData.pages.length > 0) {
+      const cls = `b-doc-${idx}`;
+      const cover = item.documentData.pages[0];
+      styleRules.push(
+        `  .${cls} { opacity: 0; animation: b-fade ${Math.max(0.2, item.drawDuration).toFixed(2)}s ease ${item.startTime.toFixed(2)}s forwards; }`
+      );
+      itemEls.push(
+        `  <g transform="${groupTransform}" class="${cls}"><image href="${cover.dataUrl}" x="${(-item.width / 2).toFixed(1)}" y="${(-item.height / 2).toFixed(1)}" width="${item.width}" height="${item.height}" preserveAspectRatio="xMidYMid meet" /></g>`
+      );
+      return;
+    }
 
     if (item.kind === 'image' && item.imageUrl) {
       const cls = `b-img-${idx}`;
