@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Compass,
   MousePointer2,
@@ -27,6 +28,7 @@ import {
   PanelBottom,
   ChevronDown,
   FilePlus2,
+  CloudUpload,
 } from 'lucide-react';
 import {
   BoardAspectRatio,
@@ -75,8 +77,10 @@ import BoardTimeline from './BoardTimeline';
 import BoardLibraryPanel, { BoardUploadMode } from './BoardLibraryPanel';
 import BoardInspectorPanel from './BoardInspectorPanel';
 import BoardExportModal from './BoardExportModal';
+import AccountNavPill from '../AccountNavPill';
 
 export default function BoardEditorApp() {
+  const router = useRouter();
   const [isDarkTheme, setIsDarkTheme] = useState(false);
   const [project, setProject] = useState<BoardProject | null>(null);
   const [historyPast, setHistoryPast] = useState<BoardProject[]>([]);
@@ -133,12 +137,41 @@ export default function BoardEditorApp() {
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2500);
   }, []);
 
+  const flashToastRef = useRef(flashToast);
+  useEffect(() => {
+    flashToastRef.current = flashToast;
+  }, [flashToast]);
+
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
-      const starter = buildStarterProject('explainer');
-      setProject(starter);
-      setCurrentTime(0);
-      setIsPlaying(true);
+      const params = new URLSearchParams(window.location.search);
+      const cloudId = params.get('cloudId');
+      if (cloudId) {
+        fetch(`/api/account/projects/${encodeURIComponent(cloudId)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (data?.project && Array.isArray(data.project.items)) {
+              setProject({
+                ...data.project,
+                boardScale: data.project.boardScale || 1,
+                cameraKeyframes: data.project.cameraKeyframes || [],
+                cameraEnabled: data.project.cameraEnabled ?? true,
+                autoFollowCamera: data.project.autoFollowCamera ?? false,
+              });
+              setCurrentTime(0);
+              setIsPlaying(true);
+              flashToastRef.current(`Loaded encrypted board: ${data.project.name}`);
+            } else {
+              setProject(buildStarterProject('explainer'));
+            }
+          })
+          .catch(() => setProject(buildStarterProject('explainer')));
+      } else {
+        const starter = buildStarterProject('explainer');
+        setProject(starter);
+        setCurrentTime(0);
+        setIsPlaying(true);
+      }
     });
     return () => cancelAnimationFrame(raf);
   }, []);
@@ -1085,6 +1118,30 @@ export default function BoardEditorApp() {
     [commitProject, flashToast]
   );
 
+  const handleSaveToCloud = async () => {
+    if (!project) return;
+    try {
+      const res = await fetch('/api/account/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project }),
+      });
+      if (res.status === 401) {
+        flashToast('Sign in to save encrypted boards to Cloud');
+        router.push('/login?callbackUrl=/board');
+        return;
+      }
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        flashToast(data.error || 'Could not save to cloud');
+        return;
+      }
+      flashToast('Saved encrypted board to Cloud!');
+    } catch {
+      flashToast('Cloud save failed');
+    }
+  };
+
   const handleSaveProject = () => {
     if (!project) return;
     const serializable = { ...project, audio: null };
@@ -1360,6 +1417,16 @@ export default function BoardEditorApp() {
                   </button>
                   <button
                     onClick={() => {
+                      handleSaveToCloud();
+                      setFileMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold text-[var(--accent)] hover:bg-[var(--bg-surface-muted)]"
+                  >
+                    <CloudUpload className="h-3.5 w-3.5" />
+                    Save to Cloud (Encrypted)
+                  </button>
+                  <button
+                    onClick={() => {
                       handleSaveProject();
                       setFileMenuOpen(false);
                     }}
@@ -1480,6 +1547,8 @@ export default function BoardEditorApp() {
               <Download className="h-3.5 w-3.5" />
               Export
             </button>
+
+            <AccountNavPill />
           </div>
         </div>
       </header>

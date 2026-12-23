@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Plus_Jakarta_Sans, JetBrains_Mono, Caveat } from 'next/font/google';
 import './globals.css';
+import AuthProvider from '@/components/AuthProvider';
 
 const jakarta = Plus_Jakarta_Sans({
   variable: '--font-sans',
@@ -38,7 +39,7 @@ export default function RootLayout({
       className={`${jakarta.variable} ${jetbrains.variable} ${caveat.variable} scroll-smooth`}
     >
       <body className="min-h-screen font-sans antialiased selection:bg-[#E8491D]/20 selection:text-[#E8491D]">
-        {children}
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );

@@ -48,6 +48,7 @@ import ControlsPanel from './ControlsPanel';
 import MotionSvgRenderer from './MotionSvgRenderer';
 import UseCaseTemplates, { resolveTemplateConfig } from './UseCaseTemplates';
 import ExportSection from './ExportSection';
+import AccountNavPill from './AccountNavPill';
 
 type CanvasBackdrop = 'paper' | 'carbon' | 'blueprint' | 'warm';
 type CanvasEditMode = 'preview' | 'pick' | 'order';
@@ -550,6 +551,7 @@ export default function MotionStudioApp() {
               <Code2 className="h-3.5 w-3.5" />
               Export
             </button>
+            <AccountNavPill />
           </div>
         </div>
       </header>
